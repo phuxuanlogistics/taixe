@@ -52,6 +52,10 @@ let trip = JSON.parse(localStorage.getItem(KT) || 'null');
 let Q = [];                                           // hàng đợi chờ gửi (đọc từ IndexedDB)
 let anhOdo = null, lyDo = [], gc = '';
 let bb = { NHAN: [], GIAO: [] }, dau = [null, null, null, null, null, null], lit = '', veAnh = [], phi = '';
+let sc = moiSC(), scMo = false, bs = {};                 // sự cố: form báo mới, bổ sung theo id
+function moiSC() { return { loai: '', muc: '', kien: '', mo_ta: '', anh: [], bb: [], so_bb: '' }; }
+const SC_LOAI = ['Hư hỏng hàng', 'Thiếu hàng', 'Hỏng xe', 'Tai nạn', 'Tắc/cấm đường', 'Khác'];
+const laHang = l => l === 'Hư hỏng hàng' || l === 'Thiếu hàng';
 let chuaKien = {}, dauXem = null;                       // ảnh kiện chưa gửi: khoá 'NHAN|id' → { ma, anh, tt, gc }
 let loiGui = '', daGuiLuc = null, kmCuoi = 0, dangGui = false, choAnh = null;
 localStorage.removeItem('pxl_q');                     // hàng đợi bản cũ (không có ảnh) – bỏ
@@ -183,6 +187,7 @@ function ve() {
   const dauMacDinh = coKm(moc[1]) ? 'GIAO' : 'NHAN';
   if (KH) {                                            // link kiểm hàng: không có km, dầu, vé
     h += trip.theo_kien ? veKiemHang(dauXem || dauMacDinh) : `<div class="the">Lệnh này không phải hàng dự án, không cần kiểm từng kiện.</div>`;
+    h += veSuCo();
     if (loiGui) h += `<div class="the loi">${loiGui}</div>`;
     app.innerHTML = h;
     return;
@@ -225,6 +230,8 @@ function ve() {
     <button class="phu" onclick="chup(b => bb.GIAO.push(b))">📷 Chụp ${bb.GIAO.length ? 'thêm trang' : 'biên bản'} (${bb.GIAO.length})</button>
     ${bb.GIAO.length ? `<button class="xanh" onclick="guiBBGN('GIAO')">GỬI BIÊN BẢN</button>` : ''}</div>`;
 
+  h += veSuCo();
+
   // Đổ dầu
   const soDau = (trip.so_lan_dau || 0) + cuaToi('dau').length;
   h += `<div class="the"><h2>⛽ Đổ dầu</h2>
@@ -244,6 +251,63 @@ function ve() {
 
   app.innerHTML = h;
   const k = document.getElementById('km'); if (k) k.value = giuKm;
+}
+
+/* ---------- Sự cố ---------- */
+function veSuCo() {
+  const cho = cuaToi('suco').map(x => ({ id: x.sid, loai: x.loai_sc, muc_do: x.muc_do, mo_ta: x.mo_ta, trang_thai: 'chờ sóng', kien: '', co_bb: (x.bb || []).length > 0, cho: true }));
+  const ds = (trip.su_co || []).concat(cho.filter(c => !(trip.su_co || []).some(t => t.id === c.id)));
+  let h = `<div class="the ${ds.length ? 'loi' : ''}" style="${ds.length ? 'color:inherit' : ''}"><h2>⚠ Sự cố</h2>`;
+  if (!ds.length) h += `<div class="nho">Chưa có sự cố nào.</div>`;
+  ds.forEach(x => {
+    const b = bs[x.id], bbCho = cuaToi('suco_bs').some(y => y.su_co === x.id && (y.bb || []).length);
+    h += `<div style="border-top:1px solid #ddd;padding-top:8px;margin-top:8px">
+      <b>${x.loai}</b> · ${x.muc_do} · <span class="nho">${x.cho ? '⏳ chờ sóng' : x.trang_thai}</span>
+      ${x.kien ? `<div class="nho">Kiện: ${x.kien}</div>` : ''}<div class="nho">${x.mo_ta}</div>
+      ${laHang(x.loai) ? `<div class="nho" style="color:${x.co_bb || bbCho ? 'var(--xanh)' : 'var(--do)'}">Biên bản sự cố: ${x.co_bb ? '✔ đã có' + (x.so_bb ? ' – số ' + x.so_bb : '') : bbCho ? '⏳ đang gửi' : 'chưa có'}</div>` : ''}
+      ${x.cho ? '' : !b ? `<button class="phu" onclick="bs['${x.id}']={anh:[],bb:[],so_bb:''};ve()">Bổ sung ảnh / biên bản</button>` : `
+        <div>${b.anh.map(hinh).join('')}</div>
+        <button class="phu" onclick="chup(v => bs['${x.id}'].anh.push(v))">📷 Thêm ảnh (${b.anh.length})</button>
+        ${laHang(x.loai) ? `<div>${b.bb.map(hinh).join('')}</div>
+          <button class="phu" onclick="chup(v => bs['${x.id}'].bb.push(v))">📄 Chụp biên bản sự cố (${b.bb.length})</button>
+          <input placeholder="Số biên bản (nếu có)" value="${b.so_bb}" oninput="bs['${x.id}'].so_bb=this.value" style="font-size:20px">` : ''}
+        <button class="xanh" onclick="guiBoSung('${x.id}')">GỬI BỔ SUNG</button>`}</div>`;
+  });
+  if (!scMo) h += `<button style="background:var(--do)" onclick="scMo=true;ve()">⚠ Báo sự cố mới</button>`;
+  else {
+    const hang = laHang(sc.loai);
+    h += `<div style="border-top:2px solid var(--do);margin-top:10px;padding-top:6px"><b>Báo sự cố mới</b>
+      <div>${SC_LOAI.map(l => `<button class="chip ${sc.loai === l ? 'chon' : ''}" onclick="sc.loai='${l}';ve()">${l}</button>`).join('')}</div>
+      <div>${[['Nhẹ', 'Nhẹ – vẫn chạy được'], ['Nặng', 'Nặng – phải dừng']].map(([v, t]) => `<button class="chip ${sc.muc === v ? 'chon' : ''}" onclick="sc.muc='${v}';ve()">${t}</button>`).join('')}</div>
+      ${hang && (trip.kien || []).length ? `<div class="nho" style="margin-top:6px">Kiện bị sự cố:</div><div>${trip.kien.map(k => `<button class="chip ${sc.kien === k.id ? 'chon' : ''}" onclick="sc.kien='${k.id}';ve()">${k.ma}</button>`).join('')}</div>` : ''}
+      <textarea rows="3" placeholder="Mô tả: chuyện gì, ở đâu, đã làm gì" oninput="sc.mo_ta=this.value">${sc.mo_ta}</textarea>
+      <div>${sc.anh.map(hinh).join('')}</div>
+      <button class="phu" onclick="chup(v => sc.anh.push(v))">📷 Chụp ảnh sự cố (${sc.anh.length})</button>
+      ${hang ? `<div class="nho" style="margin-top:6px">Biên bản sự cố (nếu đã lập, chưa có thì bổ sung sau):</div><div>${sc.bb.map(hinh).join('')}</div>
+        <button class="phu" onclick="chup(v => sc.bb.push(v))">📄 Chụp biên bản sự cố (${sc.bb.length})</button>
+        <input placeholder="Số biên bản (nếu có)" value="${sc.so_bb}" oninput="sc.so_bb=this.value" style="font-size:20px">` : ''}
+      <button style="background:var(--do)" onclick="guiSuCo()">GỬI BÁO SỰ CỐ</button>
+      <button class="phu" onclick="scMo=false;sc=moiSC();ve()">Hủy</button></div>`;
+  }
+  return h + `</div>`;
+}
+async function guiSuCo() {
+  const hang = laHang(sc.loai);
+  if (!sc.loai) { alert('Chọn loại sự cố'); return; }
+  if (!sc.muc) { alert('Chọn mức độ'); return; }
+  if (hang && (trip.kien || []).length && !sc.kien) { alert('Chọn kiện bị sự cố'); return; }
+  if (!sc.mo_ta.trim()) { alert('Ghi mô tả sự cố'); return; }
+  if (!sc.anh.length) { alert('Chụp ít nhất 1 ảnh sự cố'); return; }
+  if (!confirm('Gửi báo sự cố "' + sc.loai + '" (' + sc.muc + ')?')) return;
+  if (await datVao({ loai: 'suco', sid: maLuot(), loai_sc: sc.loai, muc_do: sc.muc, kien: hang ? sc.kien : '', mo_ta: sc.mo_ta,
+      anh: sc.anh, bb: hang ? sc.bb : [], so_bb: hang ? sc.so_bb : '', nguoi: KH ? 'trang kiểm hàng' : 'trang tài xế' })) {
+    sc = moiSC(); scMo = false; ve();
+  }
+}
+async function guiBoSung(id) {
+  const b = bs[id];
+  if (!b.anh.length && !b.bb.length && !b.so_bb.trim()) { alert('Chưa có ảnh, biên bản hay số biên bản để gửi'); return; }
+  if (await datVao({ loai: 'suco_bs', su_co: id, anh: b.anh, bb: b.bb, so_bb: b.so_bb.trim() })) { delete bs[id]; ve(); }
 }
 
 /* ---------- Kiểm hàng (hàng dự án) ---------- */
@@ -355,11 +419,12 @@ async function gui() {
       if (y.anh_ma) y.anh_ma = await b64(y.anh_ma);
       if (y.anh instanceof Blob) y.anh = await b64(y.anh);
       else if (Array.isArray(y.anh)) y.anh = await Promise.all(y.anh.map(a => a ? b64(a) : null));
+      if (Array.isArray(y.bb)) y.bb = await Promise.all(y.bb.map(a => a ? b64(a) : null));
       let r;
       try { r = await (await fetch(API, { method: 'POST', body: JSON.stringify(y) })).json(); }
       catch (e) { break; }
       if (!r.ok && r.thu_lai) break;
-      if (!r.ok && x.id === ID) loiGui = 'Không gửi được (' + ({ km: 'mốc ' + (x.moc + 1), bbgn: 'biên bản', dau: 'đổ dầu', ve: 'vé', kien: 'ảnh kiện' }[x.loai]) + '): ' + r.loi + '. Bác làm lại hoặc gọi điều độ.';
+      if (!r.ok && x.id === ID) loiGui = 'Không gửi được (' + ({ km: 'mốc ' + (x.moc + 1), bbgn: 'biên bản', dau: 'đổ dầu', ve: 'vé', kien: 'ảnh kiện', suco: 'báo sự cố', suco_bs: 'bổ sung sự cố' }[x.loai]) + '): ' + r.loi + '. Bác làm lại hoặc gọi điều độ.';
       if (r.ok) daGuiLuc = new Date();
       await xoaQ(x.k);
     }
