@@ -42,6 +42,7 @@
 <div id="tt">Đang tải…</div>
 <main id="app"></main>
 <input id="f" type="file" accept="image/*" capture="environment" hidden>
+<input id="fg" type="file" accept="image/*" hidden>  <!-- biên bản, hoá đơn, vé: chụp hoặc chọn từ thư viện -->
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbxcZsyg5705dew0XQGE-pjvEgNkhj_X8UAuJCkn6jvnoYwk-H6vJeKlxzp350luD9U/exec';
 const ID  = new URLSearchParams(location.search).get('id') || '';
@@ -132,10 +133,19 @@ function nen(f) {
 const b64 = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(b); });
 
 // Mở camera; ảnh chụp xong đưa vào hàm nhận
-function chup(nhan) { choAnh = nhan; const f = document.getElementById('f'); f.value = ''; f.click(); }
+// tv = 1: biên bản, hoá đơn, vé – cho chụp hoặc chọn từ thư viện; còn lại chỉ chụp trực tiếp (ảnh làm bằng chứng)
+function chup(nhan, tv) { choAnh = nhan; const f = document.getElementById(tv ? 'fg' : 'f'); f.value = ''; f.click(); }
+const MOT_NGAY = 24 * 3600 * 1000;
+function anhCu(file) {                                  // ảnh thư viện cũ hơn 1 ngày: hỏi lại (một số máy Android ghi sai ngày nên chỉ nhắc)
+  if (!file.lastModified || Date.now() - file.lastModified < MOT_NGAY) return false;
+  const d = new Date(file.lastModified);
+  return !confirm('Ảnh này chụp lúc ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ', đã hơn 1 ngày. Đúng là của chuyến này chứ bác?');
+}
+document.getElementById('fg').onchange = e => document.getElementById('f').onchange(e);
 document.getElementById('f').onchange = async e => {
   const file = e.target.files[0];
   if (!file || !choAnh) return;
+  if (e.target.id === 'fg' && anhCu(file)) return;
   try { choAnh(await nen(file)); } catch (_) { alert('Không đọc được ảnh, bác chụp lại giúp cháu'); }
   ve();
 };
@@ -221,6 +231,21 @@ function ve() {
   if (daCo.length >= 2) h += `<div class="the">Đã chạy: <b>${so(kmCuoi - Number(daCo[0].km))} km</b></div>`;
   if (loiGui) h += `<div class="the loi">${loiGui}</div>`;
 
+  // Cửa khẩu: bật / tắt suốt chuyến (sau xuất phát, trước về tập kết), có hàng hay chạy rỗng
+  if (daCo.length >= 1 && tiep >= 0) {
+    const q = cuaToi('ck'), cuoi = q[q.length - 1];
+    const dangCho = cuoi ? cuoi.trang === 'TOI' : !!(trip.ck && trip.ck.dang_cho);
+    const tenCk = ma => ((trip.ds_ck || []).find(c => c.ma === ma) || {}).ten || ma;
+    const noi = cuoi ? tenCk(cuoi.cua_khau || (trip.ck && trip.ck.ma)) : (trip.ck && trip.ck.ten);
+    const tu = cuoi ? gioNgan(cuoi.gio) : (trip.ck && trip.ck.tu);
+    if (dangCho) h += `<div class="the" style="border-left:6px solid var(--cam)"><h2>🛃 Đang chờ thủ tục cửa khẩu</h2>
+        <div>${noi || ''}${tu ? ' – từ ' + tu : ''}${cuoi ? ' (chờ sóng để gửi)' : ''}</div>
+        <button class="xanh" onclick="baoCK('QUA')">✅ ĐÃ QUA CỬA KHẨU</button></div>`;
+    else h += `<div class="the"><h2>🛃 Cửa khẩu</h2><div class="nho">Tới cửa khẩu phải làm thủ tục thì bấm, qua xong bấm lại.</div>
+        <select id="ck">${(trip.ds_ck || []).map(c => `<option value="${c.ma}" ${c.ma === (ckChon || trip.ck_mac_dinh) ? 'selected' : ''}>${c.ten}</option>`).join('')}</select>
+        <button class="phu" onclick="baoCK('TOI')">🛃 TỚI CỬA KHẨU – BẮT ĐẦU CHỜ</button></div>`;
+  }
+
   if (tiep >= 0) {
     h += `<div class="the"><b>Bị trễ? (không bắt buộc, chọn được nhiều)</b><div>
       ${trip.ds_ly_do.map(l => lyDoDaCo.includes(l.ma)
@@ -239,7 +264,7 @@ function ve() {
     <div class="nho">${coNhan ? '✔ Đã gửi' + (cuaToi('bbgn').some(x => x.dau === 'NHAN') ? ' (đang chờ sóng)' : '') : 'Chưa có – bắt buộc trước khi lưu mốc Điểm nhận'}</div>
     <div style="margin-top:8px"><b>① Biên bản / phiếu xuất của nơi nhận hàng</b></div>
     <div>${bb.NHAN.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.NHAN.push(b))">📷 Chụp ${bb.NHAN.length ? 'thêm trang' : 'biên bản'} (${bb.NHAN.length})</button>
+    <button class="phu" onclick="chup(b => bb.NHAN.push(b), 1)">📷 Chụp / chọn ${bb.NHAN.length ? 'thêm trang' : 'biên bản'} (${bb.NHAN.length})</button>
     <div style="margin-top:8px"><b>② Ảnh hàng đã xếp lên xe</b> <span class="nho">(chụp rõ hàng, chằng buộc)</span></div>
     <div>${hangNhan.map(hinh).join('')}</div>
     <button class="phu" onclick="chup(b => hangNhan.push(b))">📷 Chụp ${hangNhan.length ? 'thêm ảnh' : 'ảnh hàng'} (${hangNhan.length})</button>
@@ -247,7 +272,7 @@ function ve() {
     <div class="the"><h2>📄 Biên bản giao nhận</h2>
     <div class="nho">${coBBGN ? '✔ Đã có ' + coBBGN + ' lần gửi' + (cuaToi('bbgn').length ? ' (đang chờ sóng)' : '') : 'Chưa có – bắt buộc trước khi về bãi'}</div>
     <div>${bb.GIAO.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.GIAO.push(b))">📷 Chụp ${bb.GIAO.length ? 'thêm trang' : 'biên bản'} (${bb.GIAO.length})</button>
+    <button class="phu" onclick="chup(b => bb.GIAO.push(b), 1)">📷 Chụp / chọn ${bb.GIAO.length ? 'thêm trang' : 'biên bản'} (${bb.GIAO.length})</button>
     ${bb.GIAO.length ? `<button class="xanh" onclick="guiBBGN('GIAO')">GỬI BIÊN BẢN</button>` : ''}</div>`;
 
   h += veSuCo();
@@ -256,7 +281,7 @@ function ve() {
   const soDau = (trip.so_lan_dau || 0) + cuaToi('dau').length;
   h += `<div class="the"><h2>⛽ Đổ dầu</h2>
     ${soDau ? `<div class="nho">Đã gửi ${soDau} lần</div>` : ''}
-    ${TEN_DAU.map((t, k) => `<div class="o"><button class="${dau[k] ? 'co' : 'phu'}" onclick="chup(b => dau[${k}] = b)">${dau[k] ? '✔ ' : '📷 '}${t}</button>${dau[k] ? hinh(dau[k]) : ''}</div>`).join('')}
+    ${TEN_DAU.map((t, k) => `<div class="o"><button class="${dau[k] ? 'co' : 'phu'}" onclick="chup(b => dau[${k}] = b, ${k === 5 ? 1 : 0})">${dau[k] ? '✔ ' : '📷 '}${t}</button>${dau[k] ? hinh(dau[k]) : ''}</div>`).join('')}
     <input id="lit" inputmode="decimal" autocomplete="off" placeholder="Số lít đã bơm (xem ảnh ④)" value="${lit}" oninput="lit=this.value">
     <button class="xanh" onclick="guiDau()">GỬI ẢNH ĐỔ DẦU</button></div>`;
 
@@ -265,7 +290,7 @@ function ve() {
     ${trip.phi_cau_duong ? `<div class="nho">Đã gửi tổng: ${so(trip.phi_cau_duong)} đồng</div>` : ''}
     ${cuaToi('ve').length ? `<div class="nho" style="color:var(--cam)">⏳ ${cuaToi('ve').length} lượt vé đang chờ sóng</div>` : ''}
     <div>${veAnh.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => veAnh.push(b))">📷 Chụp vé (${veAnh.length})</button>
+    <button class="phu" onclick="chup(b => veAnh.push(b), 1)">📷 Chụp / chọn vé (${veAnh.length})</button>
     <input id="phi" inputmode="numeric" autocomplete="off" placeholder="Số tiền (đồng)" value="${phi}" oninput="phi=this.value">
     <button class="xanh" onclick="guiVe()">GỬI ẢNH & PHÍ CẦU ĐƯỜNG</button></div>`;
 
@@ -289,7 +314,7 @@ function veSuCo() {
         <div>${b.anh.map(hinh).join('')}</div>
         <button class="phu" onclick="chup(v => bs['${x.id}'].anh.push(v))">📷 Thêm ảnh (${b.anh.length})</button>
         ${laHang(x.loai) ? `<div>${b.bb.map(hinh).join('')}</div>
-          <button class="phu" onclick="chup(v => bs['${x.id}'].bb.push(v))">📄 Chụp biên bản sự cố (${b.bb.length})</button>
+          <button class="phu" onclick="chup(v => bs['${x.id}'].bb.push(v), 1)">📄 Chụp / chọn biên bản sự cố (${b.bb.length})</button>
           <input placeholder="Số biên bản (nếu có)" value="${b.so_bb}" oninput="bs['${x.id}'].so_bb=this.value" style="font-size:20px">` : ''}
         <button class="xanh" onclick="guiBoSung('${x.id}')">GỬI BỔ SUNG</button>`}</div>`;
   });
@@ -304,7 +329,7 @@ function veSuCo() {
       <div>${sc.anh.map(hinh).join('')}</div>
       <button class="phu" onclick="chup(v => sc.anh.push(v))">📷 Chụp ảnh sự cố (${sc.anh.length})</button>
       ${hang ? `<div class="nho" style="margin-top:6px">Biên bản sự cố (nếu đã lập, chưa có thì bổ sung sau):</div><div>${sc.bb.map(hinh).join('')}</div>
-        <button class="phu" onclick="chup(v => sc.bb.push(v))">📄 Chụp biên bản sự cố (${sc.bb.length})</button>
+        <button class="phu" onclick="chup(v => sc.bb.push(v), 1)">📄 Chụp / chọn biên bản sự cố (${sc.bb.length})</button>
         <input placeholder="Số biên bản (nếu có)" value="${sc.so_bb}" oninput="sc.so_bb=this.value" style="font-size:20px">` : ''}
       <button style="background:var(--do)" onclick="guiSuCo()">GỬI BÁO SỰ CỐ</button>
       <button class="phu" onclick="scMo=false;sc=moiSC();ve()">Hủy</button></div>`;
@@ -343,7 +368,7 @@ function veKiemHang(d) {
   h += `<div class="the ${soBB(d) ? 'xong' : 'cho'}"><b>📄 Biên bản ${CHU[d]} hàng</b>
     <div class="nho">${soBB(d) ? '✔ Đã có ' + soBB(d) + ' lần gửi' + (choBB ? ' (đang chờ sóng)' : '') : 'Chưa có – bắt buộc'}</div>
     <div>${bb[d].map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.${d}.push(b))">📷 Chụp ${bb[d].length ? 'thêm trang' : 'biên bản'} (${bb[d].length})</button>
+    <button class="phu" onclick="chup(b => bb.${d}.push(b), 1)">📷 Chụp / chọn ${bb[d].length ? 'thêm trang' : 'biên bản'} (${bb[d].length})</button>
     ${bb[d].length ? `<button class="xanh" onclick="guiBBGN('${d}')">GỬI BIÊN BẢN</button>` : ''}</div>`;
   if (!ds.length) h += `<div class="the loi">Lệnh chưa có kiện hàng. Bác gọi điều độ thêm kiện vào lệnh.</div>`;
   ds.forEach(k => {
@@ -390,6 +415,17 @@ async function datVao(x) {
   catch (e) { alert('Máy hết chỗ lưu tạm. Bác đợi có sóng rồi gửi lại.'); return false; }
   loiGui = ''; ve(); capNhatTT(); gui();
   return true;
+}
+
+let ckChon = '';
+async function baoCK(trang) {
+  const d = { loai: 'ck', trang };
+  if (trang === 'TOI') {
+    d.cua_khau = ckChon = (document.getElementById('ck') || {}).value || '';
+    if (!d.cua_khau) { alert('Bác chọn cửa khẩu'); return; }
+    if (!confirm('Báo đang chờ thủ tục ở ' + document.getElementById('ck').selectedOptions[0].text + '?')) return;
+  } else if (!confirm('Báo đã qua cửa khẩu?')) return;
+  await datVao(d);
 }
 
 async function luuKm(i) {
