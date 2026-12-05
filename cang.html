@@ -40,6 +40,7 @@ const K = new URLSearchParams(location.search).get('k') || '';
 const SO_ANH = 2;
 let data = JSON.parse(localStorage.getItem('pxl_cang_data') || 'null');
 let ten = localStorage.getItem('pxl_cang_ten') || '';
+let dangTao = false;
 let Q = [], dangGui = false, choAnh = null, loi = '', tim = '', themKien = false, opTao = null, ketQua = null;
 let f = null; f = moi();
 function moi() {
@@ -89,7 +90,8 @@ document.getElementById('f').onchange = async e => { const file = e.target.files
 /* ---------- Tải dữ liệu ---------- */
 function trangThai(chu, mau) { const t = document.getElementById('tt'); t.textContent = chu; t.style.background = mau; }
 function capNhatTT() {
-  if (Q.length) trangThai('⏳ Đang gửi ảnh (' + Q.length + ')' + (navigator.onLine ? '' : ' – chờ sóng'), 'var(--cam)');
+  if (dangTao) trangThai('⏳ Đang tạo lệnh, chờ 5–10 giây, đừng bấm lại…', 'var(--cam)');
+  else if (Q.length) trangThai('⏳ Đang gửi ảnh (' + Q.length + ')' + (navigator.onLine ? '' : ' – chờ sóng'), 'var(--cam)');
   else if (navigator.onLine) trangThai('✔ Lệnh nhanh tại cảng – đã kết nối', 'var(--xanh)');
   else trangThai('Mất sóng – cần sóng để tạo lệnh', 'var(--do)');
 }
@@ -158,7 +160,8 @@ function ve() {
     <div>${f.bb.map(hinh).join('')}</div>
     <button class="phu" onclick="chup(b => f.bb.push(b), 1)">📷 Chụp / chọn ${f.bb.length ? 'thêm trang' : 'biên bản'} (${f.bb.length})</button></div>`;
   if (loi) h += `<div class="the loi">${esc(loi)}</div>`;
-  h += `<button class="xanh" style="min-height:64px;font-size:22px" onclick="tao()">TẠO LỆNH</button>`;
+  h += dangTao ? `<button class="xanh" style="min-height:64px;font-size:22px;opacity:.6" disabled>⏳ ĐANG TẠO LỆNH…</button>`
+               : `<button class="xanh" style="min-height:64px;font-size:22px" onclick="tao()">TẠO LỆNH</button>`;
   app.innerHTML = h;
 }
 
@@ -191,13 +194,16 @@ async function tao() {
   const toi = data.diem_toi.find(x => x.ma === f.toi);
   if (!confirm('Tạo lệnh: ' + f.kien.map(id => kienCua(id).ma).join(' + ') + ' → ' + toi.ten + ', xe ' + f.keo + '?')) return;
   opTao = opTao || maLuot();                                              // bấm lại sau lỗi mạng: cùng mã, không tạo trùng
+  if (dangTao) return;
+  dangTao = true; loi = ''; ve(); capNhatTT();
   let r;
   try {
     r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ loai: 'taolenh', k: K, op: opTao, gio: new Date().toISOString(),
       nguoi_lap: ten.trim(), kien: f.kien, diem_giao: f.toi, xe_keo: f.keo, mooc: f.mooc, lai_xe: f.lai, doi_truong: f.dt,
       kh_giao: new Date(f.kh).toISOString(), ghi_chu: f.gc }) })).json();
-  } catch (e) { loi = 'Không gửi được (mạng yếu). Bấm TẠO LỆNH lại.'; ve(); return; }
-  if (!r.ok) { loi = r.loi + (r.thu_lai ? '. Bấm TẠO LỆNH lại.' : ''); if (!r.thu_lai) opTao = null; ve(); return; }
+  } catch (e) { r = { ok: false, loi: 'Không gửi được (mạng yếu)', thu_lai: true }; }
+  dangTao = false; capNhatTT();
+  if (!r.ok) { loi = r.loi + (r.thu_lai ? '. Bấm TẠO LỆNH lại.' : ''); if (!r.thu_lai) opTao = null; ve(); window.scrollTo(0, document.body.scrollHeight); return; }
   const gio = new Date().toISOString();
   for (const id of f.kien) { const x = a(id);
     await themQ({ loai: 'kien', id: r.id, ckl: r.ckl[id], dau: 'NHAN', anh_ma: x.ma, anh: x.anh, tinh_trang: x.tt, ghi_chu: x.gc, op: maLuot(), gio }); }
