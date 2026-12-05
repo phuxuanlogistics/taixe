@@ -33,6 +33,8 @@
   .o button.co { background:var(--xanh); }
   .kien { border-left:8px solid var(--cam); }
   .kien.du { border-left-color:var(--xanh); }
+  .buoc { border-color:var(--lam); border-width:3px; }
+  .khoi { margin-top:12px; padding-top:10px; border-top:2px dashed #ccc; }
   .tab { display:flex; gap:8px; }
   .tab button { margin-top:0; min-height:52px; font-size:18px; background:#e5e7eb; color:#111; border:2px solid #bbb; }
   .tab button.chon { background:var(--lam); color:#fff; border-color:var(--lam); }
@@ -59,6 +61,7 @@ function moiSC() { return { loai: '', muc: '', kien: '', mo_ta: '', anh: [], bb:
 const SC_LOAI = ['Hư hỏng hàng', 'Thiếu hàng', 'Hỏng xe', 'Tai nạn', 'Tắc/cấm đường', 'Khác'];
 const laHang = l => l === 'Hư hỏng hàng' || l === 'Thiếu hàng';
 let chuaKien = {}, dauXem = null;                       // ảnh kiện chưa gửi: khoá 'NHAN|id' → { ma, anh, tt, gc }
+let moLai = {}, ldMo = false;                           // mở lại khung biên bản đã đủ; mở khung lý do trễ
 let loiGui = '', daGuiLuc = null, kmCuoi = 0, dangGui = false, choAnh = null;
 localStorage.removeItem('pxl_q');                     // hàng đợi bản cũ (không có ảnh) – bỏ
 
@@ -101,17 +104,24 @@ const duKien = (k, d) => coMaKien(k, d) && soAnhKien(k, d) >= trip.so_anh_kien;
 const thieuKien = d => (trip.kien || []).filter(k => !duKien(k, d));
 const ck = (d, id) => chuaKien[d + '|' + id] || (chuaKien[d + '|' + id] = { ma: null, anh: [], tt: '', gc: '' });
 const coCho = c => c.ma || c.anh.length || c.tt;
-// Hàng dự án: trước mốc Điểm nhận (1) / Điểm giao (2) phải có biên bản + đủ ảnh từng kiện ở đầu đó
+// Đầu nhận / đầu giao đã đủ bằng chứng chưa (hàng thường: biên bản; hàng dự án: biên bản + đủ ảnh từng kiện)
+function duDau(d) {
+  if (!trip.theo_kien) return soBB(d) > 0;
+  return (trip.kien || []).length > 0 && soBB(d) > 0 && !thieuKien(d).length;
+}
+// Odo trước, bằng chứng sau: mốc Điểm giao (2) cần đủ đầu nhận, mốc Về tập kết (3) cần đủ đầu giao
 function thieuMoc(i) {
-  if (!trip.theo_kien) return i === 1 && !soBB('NHAN') ? 'Chưa có biên bản nhận hàng và ảnh hàng trên xe (khung Nhận hàng phía dưới)' : '';
-  if (i !== 1 && i !== 2) return '';
-  const d = i === 1 ? 'NHAN' : 'GIAO';
-  if (!(trip.kien || []).length) return 'Lệnh chưa có kiện hàng, bác gọi điều độ';
+  if (i !== 2 && i !== 3) return '';
+  const d = i === 2 ? 'NHAN' : 'GIAO', buoc = i === 2 ? 'bước ② Điểm nhận' : 'bước ③ Điểm giao';
+  if (trip.theo_kien && !(trip.kien || []).length) return 'Lệnh chưa có kiện hàng, bác gọi điều độ';
+  if (duDau(d)) return '';
+  if (!trip.theo_kien) return d === 'NHAN' ? 'Bác gửi biên bản nhận và ảnh hàng trên xe ở ' + buoc + ' trước'
+                                           : 'Bác gửi biên bản giao ở ' + buoc + ' trước khi hoàn thành chuyến';
   const t = [];
   if (!soBB(d)) t.push('biên bản ' + CHU[d]);
   const k = thieuKien(d);
   if (k.length) t.push('ảnh ' + k.length + ' kiện');
-  return t.length ? 'Chưa đủ ' + t.join(' và ') + ' (khung Kiểm hàng phía dưới)' : '';
+  return 'Chưa đủ ' + t.join(' và ') + ' ở ' + buoc;
 }
 
 // Nén ảnh: rộng tối đa 1024px, JPEG 0.6 (~150–250KB)
@@ -213,24 +223,32 @@ function ve() {
     return;
   }
 
-  // 4 mốc km
+  // 4 bước theo dòng thời gian: odo → (biên bản) → bước sau
+  const SO_B = ['①', '②', '③', '④'], NUT = ['LƯU ODO XUẤT PHÁT', 'LƯU ODO ĐIỂM NHẬN', 'LƯU ODO ĐIỂM GIAO', 'LƯU & HOÀN THÀNH CHUYẾN'];
   moc.forEach((m, i) => {
+    const d = i === 1 ? 'NHAN' : i === 2 ? 'GIAO' : '', noi = i === 1 ? trip.diem_nhan : i === 2 ? trip.diem_giao : '';
+    const tieuDe = `<b>${SO_B[i]} ${m.ten}</b>${noi ? `<br><span class="nho">${noi}</span>` : ''}`;
     if (coKm(m)) {
-      h += `<div class="the moc ${m.cho ? 'cho' : 'xong'}"><span>${i + 1}. ${m.ten}</span>
-        <b style="text-align:right">${m.cho ? '⏳' : '✔'} ${so(m.km)} km<br><span class="nho">${m.gio}${m.cho ? ' – chờ sóng' : ''}</span></b></div>`;
+      h += `<div class="the ${m.cho ? 'cho' : d && !duDau(d) ? 'buoc' : 'xong'}"><div class="moc"><span>${tieuDe}</span>
+        <b style="text-align:right">${m.cho ? '⏳' : '✔'} ${so(m.km)} km<br><span class="nho">${m.gio}${m.cho ? ' – chờ sóng' : ''}</span></b></div>
+        ${d ? veDauBuoc(d) : ''}</div>`;
     } else if (i === tiep) {
-      h += `<div class="the"><label for="km"><b>${i + 1}. Km lúc ${m.ten.toLowerCase()}</b></label>
+      const chan = thieuMoc(i);
+      h += `<div class="the buoc"><div>${tieuDe}</div>` + (chan ? `<div class="loi" style="margin-top:8px">🔒 ${chan}</div>` : `
+        <label for="km" style="display:block;margin-top:8px"><b>Số odo</b></label>
         <input id="km" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${kmCuoi ? 'Lớn hơn ' + so(kmCuoi) : 'Số trên đồng hồ'}">
-        <div class="o"><button class="${anhOdo ? 'co' : 'phu'}" onclick="chup(b => anhOdo = b)">📷 ${anhOdo ? 'Chụp lại đồng hồ' : 'Chụp đồng hồ km'}</button>${anhOdo ? hinh(anhOdo) : ''}</div>
-        ${i === 3 && !coBBGN ? `<div class="loi" style="margin-top:8px">Bác gửi biên bản giao nhận (phía dưới) trước khi hoàn thành chuyến</div>` : ''}
-        ${thieuMoc(i) ? `<div class="loi" style="margin-top:8px">${thieuMoc(i)}</div>` : ''}</div>`;
+        <div class="o"><button class="${anhOdo ? 'co' : 'phu'}" onclick="chup(b => anhOdo = b)">📷 ${anhOdo ? 'Chụp lại odo' : 'Chụp odo'}</button>${anhOdo ? hinh(anhOdo) : ''}</div>
+        ${i > 0 ? veLyDo(lyDoDaCo) : ''}
+        <button onclick="luuKm(${i})">${NUT[i]}</button>`) + `</div>`;
     } else {
-      h += `<div class="the mo">${i + 1}. ${m.ten} – chưa tới</div>`;
+      h += `<div class="the mo">${SO_B[i]} ${m.ten} – chưa tới</div>`;
     }
   });
+  if (tiep < 0) h += `<div class="the xong"><b>✔ Chuyến đã hoàn thành. Cảm ơn bác!</b></div>`;
   if (daCo.length >= 2) h += `<div class="the">Đã chạy: <b>${so(kmCuoi - Number(daCo[0].km))} km</b></div>`;
   if (loiGui) h += `<div class="the loi">${loiGui}</div>`;
 
+  h += `<h2 style="margin:24px 4px 8px">Trên đường</h2>`;
   // Cửa khẩu: bật / tắt suốt chuyến (sau xuất phát, trước về tập kết), có hàng hay chạy rỗng
   if (daCo.length >= 1 && tiep >= 0) {
     const q = cuaToi('ck'), cuoi = q[q.length - 1];
@@ -245,37 +263,6 @@ function ve() {
         <select id="ck">${(trip.ds_ck || []).map(c => `<option value="${c.ma}" ${c.ma === (ckChon || trip.ck_mac_dinh) ? 'selected' : ''}>${c.ten}</option>`).join('')}</select>
         <button class="phu" onclick="baoCK('TOI')">🛃 TỚI CỬA KHẨU – BẮT ĐẦU CHỜ</button></div>`;
   }
-
-  if (tiep >= 0) {
-    h += `<div class="the"><b>Bị trễ? (không bắt buộc, chọn được nhiều)</b><div>
-      ${trip.ds_ly_do.map(l => lyDoDaCo.includes(l.ma)
-          ? `<button class="chip da" disabled>✔ ${l.ten}</button>`
-          : `<button class="chip ${lyDo.includes(l.ma) ? 'chon' : ''}" onclick="chonLyDo('${l.ma}')">${l.ten}</button>`).join('')}
-      </div><textarea id="gc" rows="2" placeholder="Ghi chú thêm (nếu có)" oninput="gc=this.value">${gc}</textarea></div>
-      <button onclick="luuKm(${tiep})">${tiep === 3 ? 'LƯU & HOÀN THÀNH CHUYẾN' : 'LƯU CẬP NHẬT'}</button>`;
-  } else {
-    h += `<div class="the xong"><b>✔ Chuyến đã hoàn thành. Cảm ơn bác!</b></div>`;
-  }
-
-  // Hàng dự án: khung kiểm hàng (biên bản + ảnh từng kiện). Hàng thường: nhận hàng (biên bản nhà máy + ảnh hàng trên xe) và biên bản giao
-  const coNhan = soBB('NHAN');
-  if (trip.theo_kien) h += `<div style="margin-top:24px"></div>` + veKiemHang(dauXem || dauMacDinh);
-  else h += `<div class="the" style="margin-top:24px"><h2>📦 Nhận hàng tại ${trip.diem_nhan}</h2>
-    <div class="nho">${coNhan ? '✔ Đã gửi' + (cuaToi('bbgn').some(x => x.dau === 'NHAN') ? ' (đang chờ sóng)' : '') : 'Chưa có – bắt buộc trước khi lưu mốc Điểm nhận'}</div>
-    <div style="margin-top:8px"><b>① Biên bản / phiếu xuất của nơi nhận hàng</b></div>
-    <div>${bb.NHAN.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.NHAN.push(b), 1)">📷 Chụp / chọn ${bb.NHAN.length ? 'thêm trang' : 'biên bản'} (${bb.NHAN.length})</button>
-    <div style="margin-top:8px"><b>② Ảnh hàng đã xếp lên xe</b> <span class="nho">(chụp rõ hàng, chằng buộc)</span></div>
-    <div>${hangNhan.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => hangNhan.push(b))">📷 Chụp ${hangNhan.length ? 'thêm ảnh' : 'ảnh hàng'} (${hangNhan.length})</button>
-    ${bb.NHAN.length || hangNhan.length ? `<button class="xanh" onclick="guiNhan()">GỬI ẢNH NHẬN HÀNG</button>` : ''}</div>
-    <div class="the"><h2>📄 Biên bản giao nhận</h2>
-    <div class="nho">${coBBGN ? '✔ Đã có ' + coBBGN + ' lần gửi' + (cuaToi('bbgn').length ? ' (đang chờ sóng)' : '') : 'Chưa có – bắt buộc trước khi về bãi'}</div>
-    <div>${bb.GIAO.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.GIAO.push(b), 1)">📷 Chụp / chọn ${bb.GIAO.length ? 'thêm trang' : 'biên bản'} (${bb.GIAO.length})</button>
-    ${bb.GIAO.length ? `<button class="xanh" onclick="guiBBGN('GIAO')">GỬI BIÊN BẢN</button>` : ''}</div>`;
-
-  h += veSuCo();
 
   // Đổ dầu
   const soDau = (trip.so_lan_dau || 0) + cuaToi('dau').length;
@@ -294,8 +281,35 @@ function ve() {
     <input id="phi" inputmode="numeric" autocomplete="off" placeholder="Số tiền (đồng)" value="${phi}" oninput="phi=this.value">
     <button class="xanh" onclick="guiVe()">GỬI ẢNH & PHÍ CẦU ĐƯỜNG</button></div>`;
 
+  h += veSuCo();
   app.innerHTML = h;
   const k = document.getElementById('km'); if (k) k.value = giuKm;
+}
+
+/* ---------- Khung bằng chứng trong bước ② / ③ ---------- */
+function veDauBuoc(d) {
+  const da = soBB(d), cho = cuaToi('bbgn').some(x => (x.dau || 'GIAO') === d) || cuaToi('kien').some(x => x.dau === d);
+  if (duDau(d) && !moLai[d]) return `<div class="nho" style="margin-top:8px;color:var(--xanh)">✔ ${trip.theo_kien ? 'Đã kiểm hàng, biên bản' : 'Biên bản'} ${CHU[d]} đã gửi${cho ? ' (đang chờ sóng)' : ''}</div>
+    <button class="phu" style="min-height:48px;font-size:18px" onclick="moLai.${d}=true;ve()">+ Gửi thêm ${trip.theo_kien ? 'ảnh / biên bản' : 'trang biên bản'}</button>`;
+  if (trip.theo_kien) return `<div style="margin-top:10px">${veKiemHang(d, true)}</div>`;
+  if (d === 'NHAN') return `<div class="khoi"><b>📄 Biên bản / phiếu xuất của nơi nhận</b>
+    <div>${bb.NHAN.map(hinh).join('')}</div>
+    <button class="phu" onclick="chup(b => bb.NHAN.push(b), 1)">📷 Chụp / chọn ${bb.NHAN.length ? 'thêm trang' : 'biên bản'} (${bb.NHAN.length})</button>
+    <div style="margin-top:10px"><b>📦 Ảnh hàng đã xếp lên xe</b> <span class="nho">(rõ hàng, chằng buộc)</span></div>
+    <div>${hangNhan.map(hinh).join('')}</div>
+    <button class="phu" onclick="chup(b => hangNhan.push(b))">📷 Chụp ${hangNhan.length ? 'thêm ảnh' : 'ảnh hàng'} (${hangNhan.length})</button>
+    <button class="xanh" onclick="guiNhan()">GỬI BIÊN BẢN NHẬN</button></div>`;
+  return `<div class="khoi"><b>📄 Biên bản giao (có chữ ký nơi nhận)</b>
+    <div>${bb.GIAO.map(hinh).join('')}</div>
+    <button class="phu" onclick="chup(b => bb.GIAO.push(b), 1)">📷 Chụp / chọn ${bb.GIAO.length ? 'thêm trang' : 'biên bản'} (${bb.GIAO.length})</button>
+    <button class="xanh" onclick="guiBBGN('GIAO')">GỬI BIÊN BẢN GIAO</button></div>`;
+}
+function veLyDo(daCo) {
+  if (!ldMo) return `<button class="phu" style="min-height:48px;font-size:18px" onclick="ldMo=true;ve()">Bị trễ? Chọn lý do (không bắt buộc)${lyDo.length ? ' · đã chọn ' + lyDo.length : ''}</button>`;
+  return `<div style="margin-top:8px"><b>Lý do trễ</b> <span class="nho">(chọn được nhiều)</span><div>
+    ${trip.ds_ly_do.map(l => daCo.includes(l.ma) ? `<button class="chip da" disabled>✔ ${l.ten}</button>`
+      : `<button class="chip ${lyDo.includes(l.ma) ? 'chon' : ''}" onclick="chonLyDo('${l.ma}')">${l.ten}</button>`).join('')}</div>
+    <textarea id="gc" rows="2" placeholder="Ghi chú thêm (nếu có)" oninput="gc=this.value">${gc}</textarea></div>`;
 }
 
 /* ---------- Sự cố ---------- */
@@ -356,10 +370,10 @@ async function guiBoSung(id) {
 }
 
 /* ---------- Kiểm hàng (hàng dự án) ---------- */
-function veKiemHang(d) {
+function veKiemHang(d, trong) {
   const ds = trip.kien || [], n = trip.so_anh_kien, du = ds.length - thieuKien(d).length;
   const choBB = cuaToi('bbgn').filter(x => (x.dau || 'GIAO') === d).length;
-  let h = `<div class="the"><h2>📦 Kiểm hàng</h2>
+  let h = trong ? `<div class="nho">Kiểm hàng ${CHU[d]}: mỗi kiện <b>1 ảnh mã kiện / số khung</b> + ảnh toàn cảnh. Đủ ảnh: <b>${du}/${ds.length} kiện</b></div>` : `<div class="the"><h2>📦 Kiểm hàng</h2>
     <div class="tab"><button class="${d === 'NHAN' ? 'chon' : ''}" onclick="dauXem='NHAN';ve()">Đầu nhận</button>
       <button class="${d === 'GIAO' ? 'chon' : ''}" onclick="dauXem='GIAO';ve()">Đầu giao</button></div>
     <div style="margin-top:8px"><b>${d === 'NHAN' ? trip.diem_nhan : trip.diem_giao}</b></div>
@@ -433,25 +447,24 @@ async function luuKm(i) {
   if (!(km > 0)) { alert('Bác nhập số km trên đồng hồ'); return; }
   if (kmCuoi && km < kmCuoi) { alert('Số km phải lớn hơn ' + so(kmCuoi)); return; }
   if (!anhOdo) { alert('Bác chụp ảnh đồng hồ km trước khi lưu'); return; }
-  if (i === 3 && !soBB('GIAO')) { alert('Bác gửi biên bản giao nhận trước khi hoàn thành chuyến'); return; }
   if (thieuMoc(i)) { alert(thieuMoc(i)); return; }
   if (!confirm('Lưu ' + so(km) + ' km cho mốc "' + trip.moc[i].ten + '"?')) return;
   document.getElementById('km').value = '';
   const ok = await datVao({ loai: 'km', moc: i, km: km, anh: anhOdo, ly_do: lyDo, ghi_chu_tai_xe: gc });
-  if (ok) { anhOdo = null; lyDo = []; gc = ''; ve(); }
+  if (ok) { anhOdo = null; lyDo = []; gc = ''; ldMo = false; ve(); }
 }
 
 async function guiBBGN(d) {
-  if (!bb[d].length) return;
+  if (!bb[d].length) { alert('Bác chụp hoặc chọn ảnh biên bản ' + CHU[d]); return; }
   if (!confirm('Gửi ' + bb[d].length + ' ảnh biên bản ' + CHU[d] + '?')) return;
-  if (await datVao({ loai: 'bbgn', dau: d, anh: bb[d] })) { bb[d] = []; ve(); }
+  if (await datVao({ loai: 'bbgn', dau: d, anh: bb[d] })) { bb[d] = []; moLai[d] = false; ve(); }
 }
 
 async function guiNhan() {
   if (!bb.NHAN.length) { alert('Bác chụp biên bản / phiếu xuất của nơi nhận hàng'); return; }
   if (!hangNhan.length) { alert('Bác chụp ít nhất 1 ảnh hàng trên xe'); return; }
   if (!confirm('Gửi ' + bb.NHAN.length + ' ảnh biên bản và ' + hangNhan.length + ' ảnh hàng?')) return;
-  if (await datVao({ loai: 'bbgn', dau: 'NHAN', anh: bb.NHAN, anh_hang: hangNhan })) { bb.NHAN = []; hangNhan = []; ve(); }
+  if (await datVao({ loai: 'bbgn', dau: 'NHAN', anh: bb.NHAN, anh_hang: hangNhan })) { bb.NHAN = []; hangNhan = []; moLai.NHAN = false; ve(); }
 }
 
 async function guiDau() {
