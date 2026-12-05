@@ -32,6 +32,7 @@
 <div id="tt">Đang tải…</div>
 <main id="app"></main>
 <input id="f" type="file" accept="image/*" capture="environment" hidden>
+<input id="fg" type="file" accept="image/*" hidden>  <!-- biên bản: chụp hoặc chọn từ thư viện -->
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbxcZsyg5705dew0XQGE-pjvEgNkhj_X8UAuJCkn6jvnoYwk-H6vJeKlxzp350luD9U/exec';
 const TRANG = location.href.replace(/cang\.html.*$/, '');                   // thư mục trang web (để tạo link tài xế)
@@ -73,8 +74,16 @@ function nen(file) { return new Promise((ok, no) => { const img = new Image();
     cv.toBlob(b => b ? ok(b) : no(), 'image/jpeg', 0.6); };
   img.onerror = no; img.src = URL.createObjectURL(file); }); }
 const b64 = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(b); });
-function chup(nhan) { choAnh = nhan; const i = document.getElementById('f'); i.value = ''; i.click(); }
+// tv = 1: biên bản – chụp hoặc chọn từ thư viện; ảnh kiện chỉ chụp trực tiếp
+function chup(nhan, tv) { choAnh = nhan; const i = document.getElementById(tv ? 'fg' : 'f'); i.value = ''; i.click(); }
+function anhCu(file) {
+  if (!file.lastModified || Date.now() - file.lastModified < 864e5) return false;
+  const d = new Date(file.lastModified), h = n => String(n).padStart(2, '0');
+  return !confirm('Ảnh này chụp lúc ' + h(d.getDate()) + '/' + h(d.getMonth() + 1) + ' ' + h(d.getHours()) + ':' + h(d.getMinutes()) + ', đã hơn 1 ngày. Đúng là biên bản giao hàng của lệnh này chứ?');
+}
+document.getElementById('fg').onchange = e => document.getElementById('f').onchange(e);
 document.getElementById('f').onchange = async e => { const file = e.target.files[0]; if (!file || !choAnh) return;
+  if (e.target.id === 'fg' && anhCu(file)) return;
   try { choAnh(await nen(file)); } catch (_) { alert('Không đọc được ảnh, chụp lại giúp'); } ve(); };
 
 /* ---------- Tải dữ liệu ---------- */
@@ -125,10 +134,9 @@ function ve() {
       <div class="nho" style="color:${du ? 'var(--xanh)' : 'var(--cam)'}">${du ? '✔ Đủ ảnh' : (x.ma ? 'Cần thêm ít nhất 1 ảnh toàn cảnh' : 'Cần ảnh mã kiện + 1 ảnh toàn cảnh')}</div></div>`;
   });
   if (!f.kien.length || themKien) {
-    const ds = (data.kien || []).filter(k => k.ma_dot === f.dot && !f.kien.includes(k.id) && (!tim || k.ma.toLowerCase().includes(tim.toLowerCase())))
-      .sort((x, y) => (f.kien.length ? (x.chinh - y.chinh) : (y.chinh - x.chinh))).slice(0, 12);
-    h += `<input id="tim" value="${esc(tim)}" placeholder="${f.kien.length ? 'Tìm kiện kèm (vd 123)' : 'Gõ số mã kiện (vd 64)'}" inputmode="search" oninput="tim=this.value;ve();document.getElementById('tim').focus()">
-      ${ds.map(k => `<button class="kq" onclick="chonKien('${k.id}')">${esc(k.ma)} · ${esc(k.loai)} · ${k.gw} t</button>`).join('') || '<div class="nho">Không có kiện khớp ở cảng.</div>'}`;
+    // Chỉ vẽ lại danh sách kết quả khi gõ, không vẽ lại ô tìm → con trỏ và bộ gõ tiếng Việt không bị nhảy
+    h += `<input id="tim" value="${esc(tim)}" placeholder="${f.kien.length ? 'Tìm kiện kèm (vd 123)' : 'Gõ số mã kiện (vd 64)'}" inputmode="search" autocomplete="off" oninput="timKien(this.value)">
+      <div id="kqKien">${dsKetQua()}</div>`;
   } else h += `<button class="vien" onclick="themKien=true;tim='';ve()">+ Thêm kiện nhỏ đi kèm</button>`;
   h += `</div>`;
 
@@ -145,14 +153,22 @@ function ve() {
     <textarea rows="2" placeholder="Ghi chú (nếu có)" oninput="f.gc=this.value">${esc(f.gc)}</textarea></div>`;
 
   // Biên bản
-  h += `<div class="the ${f.bb.length ? 'xong' : ''}"><h2>③ Biên bản nhận tại cảng</h2>
+  h += `<div class="the ${f.bb.length ? 'xong' : ''}"><h2>③ Biên bản giao hàng cho tài xế <span class="nho">(không bắt buộc)</span></h2>
+    <div class="nho">Có thì chụp luôn ở đây; không chụp thì tài xế chụp ở bước ② trên trang tài xế. Biên bản nhận hàng cả tàu (tracking list của Goldwind) điều độ lưu ở Chuyến tàu.</div>
     <div>${f.bb.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => f.bb.push(b))">📷 Chụp ${f.bb.length ? 'thêm trang' : 'biên bản'} (${f.bb.length})</button></div>`;
+    <button class="phu" onclick="chup(b => f.bb.push(b), 1)">📷 Chụp / chọn ${f.bb.length ? 'thêm trang' : 'biên bản'} (${f.bb.length})</button></div>`;
   if (loi) h += `<div class="the loi">${esc(loi)}</div>`;
   h += `<button class="xanh" style="min-height:64px;font-size:22px" onclick="tao()">TẠO LỆNH</button>`;
   app.innerHTML = h;
 }
 
+function dsKetQua() {
+  const ds = (data.kien || []).filter(k => k.ma_dot === f.dot && !f.kien.includes(k.id) && (!tim || k.ma.toLowerCase().includes(tim.toLowerCase())))
+    .sort((x, y) => (f.kien.length ? (x.chinh - y.chinh) : (y.chinh - x.chinh))).slice(0, 12);
+  return ds.map(k => `<button class="kq" onclick="chonKien('${k.id}')">${esc(k.ma)} · ${esc(k.loai)} · ${k.gw} t</button>`).join('') || '<div class="nho">Không có kiện khớp ở cảng.</div>';
+}
+function timKien(v) { tim = v; veKetQua(); }
+function veKetQua() { const o = document.getElementById('kqKien'); if (o) o.innerHTML = dsKetQua(); }
 function chonKien(id) { f.kien.push(id); themKien = false; tim = ''; ve(); }
 function boKien(id) { f.kien = f.kien.filter(x => x !== id); delete f.anh[id]; ve(); }
 
@@ -167,7 +183,6 @@ function kiemTra() {
   if (!f.toi) return 'Chưa chọn điểm tới';
   if (!f.keo) return 'Chưa chọn xe kéo';
   if (!f.lai) return 'Chưa chọn lái xe';
-  if (!f.bb.length) return 'Chưa chụp biên bản nhận';
   return '';
 }
 async function tao() {
@@ -186,7 +201,7 @@ async function tao() {
   const gio = new Date().toISOString();
   for (const id of f.kien) { const x = a(id);
     await themQ({ loai: 'kien', id: r.id, ckl: r.ckl[id], dau: 'NHAN', anh_ma: x.ma, anh: x.anh, tinh_trang: x.tt, ghi_chu: x.gc, op: maLuot(), gio }); }
-  await themQ({ loai: 'bbgn', id: r.id, dau: 'NHAN', anh: f.bb, op: maLuot(), gio });
+  if (f.bb.length) await themQ({ loai: 'bbgn', id: r.id, dau: 'NHAN', anh: f.bb, op: maLuot(), gio });
   ketQua = { ma_lenh: r.ma_lenh, id: r.id }; opTao = null; loi = ''; f = moi();
   ve(); window.scrollTo(0, 0); capNhatTT(); gui(); tai();
 }
