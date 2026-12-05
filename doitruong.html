@@ -19,6 +19,7 @@
   .tien { margin-top:6px; font-size:17px; } .ok { color:var(--xanh); font-weight:700; } .cho { color:var(--cam); font-weight:700; }
   a.nut, button { display:block; width:100%; min-height:52px; margin-top:10px; padding:12px; font-size:19px; font-weight:700; text-align:center; text-decoration:none; border:0; border-radius:12px; color:#fff; background:var(--lam); }
   button.phu { background:#374151; }
+  .moi { background:#1d4ed8; color:#fff; border-radius:6px; padding:1px 6px; font-size:14px; }
 </style>
 </head>
 <body>
@@ -29,15 +30,26 @@ const API = 'https://script.google.com/macros/s/AKfycbxcZsyg5705dew0XQGE-pjvEgNk
 const DT = new URLSearchParams(location.search).get('dt') || '';
 const KT = 'pxl_dt_' + DT;
 let d = JSON.parse(localStorage.getItem(KT) || 'null'), loi = '';
+// Lệnh mới: nhớ lúc lần đầu thấy từng lệnh; lệnh thấy trong 60 phút gần nhất (không tính lần mở đầu tiên) có nhãn 🆕
+const KM = 'pxl_dt_thay_' + DT, MOI_PHUT = 60;
+let thay = JSON.parse(localStorage.getItem(KM) || 'null'), soMoi = 0;
+function ghiNhanMoi(ds) {
+  const now = Date.now(), dauTien = !thay;
+  thay = thay || {}; soMoi = 0;
+  ds.forEach(l => { if (!(l.id in thay)) { thay[l.id] = dauTien ? 0 : now; if (!dauTien) soMoi++; } });
+  localStorage.setItem(KM, JSON.stringify(thay));
+  if (soMoi && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+const laMoi = l => thay && thay[l.id] && Date.now() - thay[l.id] < MOI_PHUT * 60000;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function trangThai(chu, mau) { const t = document.getElementById('tt'); t.textContent = chu; t.style.background = mau; }
 async function tai() {
   if (!DT) { trangThai('Link thiếu mã. Hỏi điều độ link đúng.', 'var(--do)'); return; }
-  trangThai('Đang cập nhật…', '#555');
+  if (!d) trangThai('Đang cập nhật…', '#555');
   try {
     const r = await (await fetch(API + '?dt=' + encodeURIComponent(DT))).json();
     if (!r.ok) { loi = r.loi; d = null; localStorage.removeItem(KT); }
-    else { d = r; loi = ''; localStorage.setItem(KT, JSON.stringify(r)); }
+    else { d = r; loi = ''; localStorage.setItem(KT, JSON.stringify(r)); ghiNhanMoi(r.lenh); }
   } catch (e) { loi = ''; }
   ve();
 }
@@ -47,7 +59,7 @@ function the(l) {
        <div class="nho">${esc(l.kien.join(', '))}</div>` : '';
   const bb = `<div class="nho">📄 Biên bản: nhận ${l.bb_nhan ? '✔' : '—'} · giao ${l.bb_giao ? '✔' : '—'}</div>`;
   return `<div class="the ${l.nhom}${l.tre ? ' tre' : ''}">
-    <div class="hang"><b>${esc(l.ma_lenh)}</b>${l.tre ? `<span class="nhan">⚠ ${esc(l.tre)}</span>` : `<span class="nho">${esc(l.trang_thai)}</span>`}</div>
+    <div class="hang"><b>${laMoi(l) ? '<span class="moi">🆕 Mới</span> ' : ''}${esc(l.ma_lenh)}</b>${l.tre ? `<span class="nhan">⚠ ${esc(l.tre)}</span>` : `<span class="nho">${esc(l.trang_thai)}</span>`}</div>
     <div>${esc(l.diem_nhan)} → ${esc(l.diem_giao)}</div>
     <div class="nho">Lái xe: ${esc(l.lai_xe) || 'chưa giao'} · ${esc(l.xe.join(', ')) || 'chưa có xe'}</div>
     <div class="nho">Kế hoạch: nhận ${esc(l.kh_nhan)} → giao ${esc(l.kh_giao)}</div>
@@ -59,7 +71,8 @@ function ve() {
   const app = document.getElementById('app');
   if (loi) { trangThai(loi, 'var(--do)'); app.innerHTML = ''; return; }
   if (!d) { app.innerHTML = '<div class="the">Chưa tải được. Mở lại khi có sóng.</div>'; return; }
-  trangThai(navigator.onLine ? '✔ Cập nhật lúc ' + d.cap_nhat : 'Mất sóng – đang xem bản lúc ' + d.cap_nhat, navigator.onLine ? 'var(--xanh)' : 'var(--cam)');
+  trangThai(!navigator.onLine ? 'Mất sóng – đang xem bản lúc ' + d.cap_nhat : soMoi ? '🆕 Có ' + soMoi + ' lệnh mới · ' + d.cap_nhat : '✔ Cập nhật lúc ' + d.cap_nhat + ' · tự cập nhật mỗi phút',
+            !navigator.onLine ? 'var(--cam)' : soMoi ? 'var(--lam, #1d4ed8)' : 'var(--xanh)');
   const nhom = [['chay', 'Đang chạy'], ['kh', 'Kế hoạch'], ['giao', 'Đã giao']];
   let h = `<h1>${esc(d.ten)}</h1><div class="nho">${d.lenh.length} lệnh đang phụ trách</div>`;
   nhom.forEach(([k, t]) => { const ds = d.lenh.filter(l => l.nhom === k); if (ds.length) h += `<h2>${t} (${ds.length})</h2>` + ds.map(the).join(''); });
@@ -71,6 +84,8 @@ window.addEventListener('online', tai);
 window.addEventListener('offline', ve);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tai(); });
 ve(); tai();
+// Tự cập nhật mỗi phút khi trang đang mở trên màn hình (ẩn hoặc tắt màn hình thì không gọi)
+setInterval(() => { if (!document.hidden && navigator.onLine) tai(); }, 60000);
 </script>
 </body>
 </html>
