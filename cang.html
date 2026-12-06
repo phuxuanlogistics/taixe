@@ -114,7 +114,8 @@ function ve() {
   if (ketQua) h += `<div class="the xong"><h2>✔ Đã tạo lệnh ${esc(ketQua.ma_lenh)}</h2>
     <div class="nho">Ảnh và biên bản đang gửi lên (thanh trên cùng).</div>
     <button class="xanh" onclick="guiLink('tx')">📤 Gửi link cho tài xế</button>
-    <button class="vien" onclick="guiLink('kh')">📤 Gửi link kiểm hàng (đội trưởng)</button>
+    ${ketQua.dtTen ? `<button class="vien" onclick="baoDoiTruong()">📣 Báo đội trưởng ${esc(ketQua.dtTen)}</button>`
+                   : `<button class="vien" onclick="guiLink('kh')">📤 Gửi link kiểm hàng</button>`}
     <button class="phu" onclick="ketQua=null;ve()">Đóng</button></div>`;
   h += `<div class="the"><h1>Lệnh nhanh tại cảng</h1>
     <label><b>Người lập</b><input id="ten" value="${esc(ten)}" placeholder="Họ tên của bạn" oninput="ten=this.value;localStorage.setItem('pxl_cang_ten',ten)"></label>
@@ -208,7 +209,11 @@ async function tao() {
   for (const id of f.kien) { const x = a(id);
     await themQ({ loai: 'kien', id: r.id, ckl: r.ckl[id], dau: 'NHAN', anh_ma: x.ma, anh: x.anh, tinh_trang: x.tt, ghi_chu: x.gc, op: maLuot(), gio }); }
   if (f.bb.length) await themQ({ loai: 'bbgn', id: r.id, dau: 'NHAN', anh: f.bb, op: maLuot(), gio });
-  ketQua = { ma_lenh: r.ma_lenh, id: r.id }; opTao = null; loi = ''; f = moi();
+  const tim1 = (ds, ma) => (ds || []).find(x => x.ma === ma) || {};
+  ketQua = { ma_lenh: r.ma_lenh, id: r.id, dtTen: f.dt ? (tim1(data.doi_truong, f.dt).ten || f.dt) : '',
+    kien: f.kien.map(id => kienCua(id).ma).join(' + '), toi: tim1(data.diem_toi, f.toi).ten || f.toi,
+    xe: f.keo + (tim1(data.xe, f.keo).bien ? ' · ' + tim1(data.xe, f.keo).bien : ''), lai: tim1(data.lai_xe, f.lai).ten || f.lai, kh: f.kh };
+  opTao = null; loi = ''; f = moi();
   ve(); window.scrollTo(0, 0); capNhatTT(); gui(); tai();
 }
 async function guiLink(loaiLink) {
@@ -216,6 +221,16 @@ async function guiLink(loaiLink) {
   const chu = (loaiLink === 'kh' ? 'Kiểm hàng lệnh ' : 'Lệnh ') + ketQua.ma_lenh + ': ' + url;
   try { if (navigator.share) { await navigator.share({ text: chu }); return; } } catch (e) { return; }
   try { await navigator.clipboard.writeText(chu); alert('Đã chép link, dán vào Zalo'); } catch (e) { prompt('Chép link này:', url); }
+}
+
+// Báo đội trưởng: lệnh đã tự hiện trên trang đội trưởng, tin này chỉ để họ biết ngay (không gửi link)
+async function baoDoiTruong() {
+  const k = ketQua, gio = k.kh ? new Date(k.kh) : null, h2 = n => String(n).padStart(2, '0');
+  const chu = `Anh/chị ${k.dtTen}: cảng vừa giao lệnh ${k.ma_lenh} cho anh/chị phụ trách.\nKiện: ${k.kien}\nXe: ${k.xe} · lái ${k.lai}\nTới: ${k.toi}`
+    + (gio && !isNaN(gio) ? ` · dự kiến ${h2(gio.getDate())}/${h2(gio.getMonth() + 1)} ${h2(gio.getHours())}:${h2(gio.getMinutes())}` : '')
+    + `\nLệnh đã có trên trang đội trưởng của anh/chị, mở để xem và kiểm hàng.`;
+  try { if (navigator.share) { await navigator.share({ text: chu }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(chu); alert('Đã chép tin, dán vào Zalo'); } catch (e) { prompt('Chép tin này:', chu); }
 }
 
 /* ---------- Gửi ảnh lần lượt ---------- */

@@ -75,7 +75,7 @@ function ve() {
             !navigator.onLine ? 'var(--cam)' : soMoi ? 'var(--lam, #1d4ed8)' : 'var(--xanh)');
   const nhom = [['chay', 'Đang chạy'], ['kh', 'Kế hoạch'], ['giao', 'Đã giao']];
   let h = `<h1>${esc(d.ten)}</h1><div class="nho">${d.lenh.length} lệnh đang phụ trách</div>`;
-  nhom.forEach(([k, t]) => { const ds = d.lenh.filter(l => l.nhom === k); if (ds.length) h += `<h2>${t} (${ds.length})</h2>` + ds.map(the).join(''); });
+  nhom.forEach(([k, t]) => { const ds = d.lenh.filter(l => l.nhom === k); if (ds.length) h += `<h2>${t} (${ds.length})</h2>` + (k === 'giao' ? `<div class="nho">Lệnh giao đủ biên bản và ảnh sẽ rời trang sau ${d.giu_gio || 24} giờ; còn thiếu thì vẫn ở đây.</div>` : '') + ds.map(the).join(''); });
   if (!d.lenh.length) h += '<div class="the">Chưa có lệnh nào. Điều độ hoặc trang cảng chọn bạn làm đội trưởng thì lệnh sẽ hiện ở đây.</div>';
   h += '<button class="phu" onclick="tai()">↻ Cập nhật</button>';
   app.innerHTML = h;
