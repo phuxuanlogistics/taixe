@@ -129,7 +129,7 @@ function ve() {
   f.kien.forEach((id, i) => {
     const k = kienCua(id), x = a(id), du = duAnh(id);
     h += `<div class="the kien ${du ? 'du' : ''}" style="margin:8px 0">
-      <div class="hang"><span><b>${esc(k.ma)}</b>${i ? ' <span class="nho">(kiện kèm)</span>' : ''}<br><span class="nho">${esc(k.loai)} · ${k.gw} tấn</span></span>
+      <div class="hang"><span><b>${esc(k.ma)}</b>${i ? ' <span class="nho">(kiện kèm)</span>' : ''}<br><span class="nho">${esc(k.loai)} · ${k.gw} tấn</span>${k.bo_canh ? `<br><b style="color:var(--cam)">Bộ cánh ${esc(k.bo_canh)}: 3 số trước chữ T trên thân cánh phải là ${esc(k.bo_canh)}</b>` : ''}</span>
         <button class="xoa" onclick="boKien('${id}')">Bỏ</button></div>
       <div class="hang"><button class="${x.ma ? 'xanh' : 'phu'}" onclick="chup(b => a('${id}').ma = b)">${x.ma ? '✔' : '🔢'} Ảnh mã kiện / số khung</button>${x.ma ? hinh(x.ma) : ''}</div>
       <div>${x.anh.map(hinh).join('')}</div>
@@ -140,7 +140,7 @@ function ve() {
   });
   if (!f.kien.length || themKien) {
     // Chỉ vẽ lại danh sách kết quả khi gõ, không vẽ lại ô tìm → con trỏ và bộ gõ tiếng Việt không bị nhảy
-    h += `<input id="tim" value="${esc(tim)}" placeholder="${f.kien.length ? 'Tìm kiện kèm (vd 123)' : 'Gõ số mã kiện (vd 64)'}" inputmode="search" autocomplete="off" oninput="timKien(this.value)">
+    h += `<input id="tim" value="${esc(tim)}" placeholder="${f.kien.length ? 'Tìm kiện kèm (vd 123)' : 'Gõ số mã kiện (vd 64) hoặc 3 số bộ cánh'}" inputmode="search" autocomplete="off" oninput="timKien(this.value)">
       <div id="kqKien">${dsKetQua()}</div>`;
   } else h += `<button class="vien" onclick="themKien=true;tim='';ve()">+ Thêm kiện nhỏ đi kèm</button>`;
   h += `</div>`;
@@ -169,9 +169,9 @@ function ve() {
 }
 
 function dsKetQua() {
-  const ds = (data.kien || []).filter(k => k.ma_dot === f.dot && !f.kien.includes(k.id) && (!tim || k.ma.toLowerCase().includes(tim.toLowerCase())))
+  const ds = (data.kien || []).filter(k => k.ma_dot === f.dot && !f.kien.includes(k.id) && (!tim || (k.ma + ' ' + (k.tim || '')).toLowerCase().includes(tim.toLowerCase())))
     .sort((x, y) => (f.kien.length ? (x.chinh - y.chinh) : (y.chinh - x.chinh))).slice(0, 12);
-  return ds.map(k => `<button class="kq" onclick="chonKien('${k.id}')">${esc(k.ma)} · ${esc(k.loai)} · ${k.gw} t</button>`).join('') || '<div class="nho">Không có kiện khớp ở cảng.</div>';
+  return ds.map(k => `<button class="kq" onclick="chonKien('${k.id}')">${esc(k.ma)} · ${esc(k.loai)}${k.bo_canh ? ' · <b>bộ ' + esc(k.bo_canh) + '</b>' : ''} · ${k.gw} t</button>`).join('') || '<div class="nho">Không có kiện khớp ở cảng.</div>';
 }
 function timKien(v) { tim = v; veKetQua(); }
 function veKetQua() { const o = document.getElementById('kqKien'); if (o) o.innerHTML = dsKetQua(); }

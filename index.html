@@ -483,7 +483,7 @@ function veKiemHang(d, trong) {
     const c = ck(d, k.id), so = soAnhKien(k, d), tt = c.tt || k.tinh_trang, du = duKien(k, d), coMa = coMaKien(k, d);
     const nhanSo = du ? '✔ ' + so + ' ảnh' : !coMa && !c.ma ? 'Thiếu ảnh mã' : 'Thiếu ' + Math.max(1, n - so - c.anh.length - (c.ma ? 1 : 0)) + ' ảnh';
     h += `<div class="the kien ${du ? 'du' : ''}">
-      <div class="moc"><span><b>${k.ma}</b><br><span class="nho">${k.loai}</span></span>
+      <div class="moc"><span><b>${k.ma}</b><br><span class="nho">${k.loai}</span>${k.bo_canh ? `<br><b style="color:var(--cam)">Bộ cánh ${k.bo_canh}: thân cánh in …${k.bo_canh}T</b>${k.dau_canh ? `<br><span class="nho">${k.dau_canh}</span>` : ''}` : ''}</span>
         <b style="text-align:right;color:${du ? 'var(--xanh)' : 'var(--cam)'}">${nhanSo}</b></div>
       <div class="o"><button class="${c.ma || coMa ? 'co' : 'phu'}" onclick="chup(b => ck('${d}','${k.id}').ma = b, 0, 'Mã kiện / số khung đọc rõ chưa bác?')">${c.ma || coMa ? '✔' : '🔢'} Ảnh mã kiện / số khung${coMa && !c.ma ? ' (đã có, chụp lại nếu mờ)' : ''}</button>${c.ma ? hinh(c.ma) : ''}</div>
       <div>${c.anh.map(hinh).join('')}</div>
