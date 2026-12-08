@@ -1,5 +1,5 @@
 // Lưu sẵn trang để mở được khi mất sóng. Gọi API thì đi thẳng, không qua bộ nhớ đệm.
-const C = 'pxl-taixe-v9';
+const C = 'pxl-taixe-v11';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(['./', './index.html'])));
   self.skipWaiting();
