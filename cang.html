@@ -39,6 +39,11 @@
 const API = 'https://script.google.com/macros/s/AKfycbxcZsyg5705dew0XQGE-pjvEgNkhj_X8UAuJCkn6jvnoYwk-H6vJeKlxzp350luD9U/exec';
 const TRANG = location.href.replace(/cang\.html.*$/, '');                   // thư mục trang web (để tạo link tài xế)
 const K = new URLSearchParams(location.search).get('k') || '';
+// Đăng nhập (dùng chung phiên với trang tài xế): giao nhận vào thẳng, không cần mã link; người lập lấy theo tài khoản
+const layTk = () => localStorage.getItem('pxl_tk') || '';
+const NV = JSON.parse(localStorage.getItem('pxl_nv') || 'null');
+const laGN = !!layTk() && !!NV && (NV.vai_tro || []).includes('Giao nhận');
+let canDN = '';                                                             // lý do cần đăng nhập (rỗng = không cần)
 const SO_ANH = 2;
 let data = JSON.parse(localStorage.getItem('pxl_cang_data') || 'null');
 let ten = localStorage.getItem('pxl_cang_ten') || '';
@@ -97,10 +102,16 @@ function capNhatTT() {
   else if (navigator.onLine) trangThai('✔ Lệnh nhanh tại cảng – đã kết nối', 'var(--xanh)');
   else trangThai('Mất sóng – cần sóng để tạo lệnh', 'var(--do)');
 }
+function hetPhien(lyDo) {
+  if (laGN) localStorage.removeItem('pxl_tk');                              // phiên giao nhận hết hạn / bị cấp lại mật khẩu
+  canDN = laGN ? 'Phiên đăng nhập đã hết. Bạn đăng nhập lại.' : layTk() ? 'Tài khoản của bạn không có vai trò Giao nhận. Hỏi điều độ.' : (lyDo || 'Bạn cần đăng nhập.');
+  trangThai('Cần đăng nhập', 'var(--do)'); ve();
+}
 async function tai() {
-  if (!K) { trangThai('Link thiếu mã. Hỏi điều độ link đúng.', 'var(--do)'); return; }
+  if (!K && !laGN) { hetPhien(layTk() ? '' : 'Trang cảng dành cho giao nhận. Bạn đăng nhập để dùng.'); return; }
   try {
-    const r = await (await fetch(API + '?cang=1&k=' + encodeURIComponent(K))).json();
+    const r = await (await fetch(API + '?cang=1&k=' + encodeURIComponent(K) + (laGN ? '&tk=' + encodeURIComponent(layTk()) : ''))).json();
+    if (r.dang_nhap) { hetPhien(r.loi); return; }
     if (!r.ok) { trangThai(r.loi, 'var(--do)'); data = null; ve(); return; }
     data = r; localStorage.setItem('pxl_cang_data', JSON.stringify(r));
     if (!f.dot || !r.dot.includes(f.dot)) f.dot = r.dot[0] || '';
@@ -111,8 +122,10 @@ async function tai() {
 /* ---------- Vẽ trang ---------- */
 function ve() {
   const app = document.getElementById('app');
+  if (canDN) { app.innerHTML = `<div class="the loi">${esc(canDN)}</div><a href="./?ve=cang.html"><button class="xanh">ĐĂNG NHẬP</button></a>`
+    + (Q.length ? `<div class="nho">Còn ${Q.length} ảnh chờ gửi, đăng nhập xong sẽ gửi tiếp.</div>` : ''); return; }
   if (!data) { app.innerHTML = '<div class="the">Chưa tải được dữ liệu. Mở lại khi có sóng.</div>'; return; }
-  let h = '';
+  let h = layTk() ? '<a href="./"><button class="vien" style="margin:0 0 10px">← Trang chủ</button></a>' : '';
   if (ketQua) h += `<div class="the xong"><h2>✔ Đã tạo lệnh ${esc(ketQua.ma_lenh)}</h2>
     <div class="nho">Ảnh và biên bản đang gửi lên (thanh trên cùng).</div>
     <button class="xanh" onclick="guiLink('tx')">📤 Gửi link cho tài xế</button>
@@ -120,7 +133,8 @@ function ve() {
                    : `<button class="vien" onclick="guiLink('kh')">📤 Gửi link kiểm hàng</button>`}
     <button class="phu" onclick="ketQua=null;ve()">Đóng</button></div>`;
   h += `<div class="the"><h1>Lệnh nhanh tại cảng</h1>
-    <label><b>Người lập</b><input id="ten" value="${esc(ten)}" placeholder="Họ tên của bạn" oninput="ten=this.value;localStorage.setItem('pxl_cang_ten',ten)"></label>
+    ${data.nguoi_lap ? `<div style="margin-top:10px"><b>Người lập:</b> ${esc(data.nguoi_lap)} <span class="nho">(theo tài khoản)</span></div>`
+      : `<label><b>Người lập</b><input id="ten" value="${esc(ten)}" placeholder="Họ tên của bạn" oninput="ten=this.value;localStorage.setItem('pxl_cang_ten',ten)"></label>`}
     <label><b>Đợt hàng</b><select onchange="f.dot=this.value;f.kien=[];ve()">${data.dot.map(d => `<option ${d === f.dot ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
     ${data.dot.length ? '' : '<div class="loi">Không còn kiện nào ở cảng.</div>'}</div>`;
 
@@ -180,7 +194,7 @@ function boKien(id) { f.kien = f.kien.filter(x => x !== id); delete f.anh[id]; v
 
 /* ---------- Tạo lệnh ---------- */
 function kiemTra() {
-  if (!ten.trim()) return 'Nhập tên người lập';
+  if (!data.nguoi_lap && !ten.trim()) return 'Nhập tên người lập';
   if (!f.kien.length) return 'Chưa chọn kiện';
   const thieu = f.kien.filter(id => !duAnh(id)).map(id => kienCua(id).ma);
   if (thieu.length) return 'Chưa đủ ảnh kiện: ' + thieu.join(', ');
@@ -201,11 +215,12 @@ async function tao() {
   dangTao = true; loi = ''; ve(); capNhatTT();
   let r;
   try {
-    r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ loai: 'taolenh', k: K, op: opTao, gio: new Date().toISOString(),
-      nguoi_lap: ten.trim(), kien: f.kien, diem_giao: f.toi, xe_keo: f.keo, mooc: f.mooc, lai_xe: f.lai, doi_truong: f.dt,
+    r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ loai: 'taolenh', k: K, ...(laGN ? { tk: layTk() } : {}), op: opTao, gio: new Date().toISOString(),
+      nguoi_lap: data.nguoi_lap || ten.trim(), kien: f.kien, diem_giao: f.toi, xe_keo: f.keo, mooc: f.mooc, lai_xe: f.lai, doi_truong: f.dt,
       kh_giao: new Date(f.kh).toISOString(), ghi_chu: f.gc }) })).json();
   } catch (e) { r = { ok: false, loi: 'Không gửi được (mạng yếu)', thu_lai: true }; }
   dangTao = false; capNhatTT();
+  if (r.dang_nhap) { opTao = null; hetPhien(r.loi); return; }
   if (!r.ok) { loi = r.loi + (r.thu_lai ? '. Bấm TẠO LỆNH lại.' : ''); if (!r.thu_lai) opTao = null; ve(); window.scrollTo(0, document.body.scrollHeight); return; }
   const gio = new Date().toISOString();
   for (const id of f.kien) { const x = a(id);
@@ -240,11 +255,13 @@ async function gui() {
   if (dangGui) return; dangGui = true;
   try { await napQ();
     while (Q.length) { const x = Q[0], y = { ...x }; delete y.k;
+      if (layTk()) y.tk = layTk();
       if (y.anh_ma) y.anh_ma = await b64(y.anh_ma);
       if (y.anh instanceof Blob) y.anh = await b64(y.anh);
       else if (Array.isArray(y.anh)) y.anh = await Promise.all(y.anh.map(v => v ? b64(v) : null));
       let r; try { r = await (await fetch(API, { method: 'POST', body: JSON.stringify(y) })).json(); } catch (e) { break; }
       if (!r.ok && r.thu_lai) break;
+      if (!r.ok && r.dang_nhap) { hetPhien(r.loi); break; }                    // giữ ảnh trong hàng đợi
       if (!r.ok) loi = 'Ảnh của lệnh vừa tạo bị từ chối: ' + r.loi + '. Báo điều độ.';
       await xoaQ(x.k); capNhatTT(); }
   } finally { dangGui = false; capNhatTT(); }

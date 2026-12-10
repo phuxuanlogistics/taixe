@@ -42,6 +42,11 @@
   .tab { display:flex; gap:8px; }
   .tab button { margin-top:0; min-height:52px; font-size:18px; background:#e5e7eb; color:#111; border:2px solid #bbb; }
   .tab button.chon { background:var(--lam); color:#fff; border-color:var(--lam); }
+  a.nut { display:block; min-height:60px; margin-top:10px; padding:16px; font-size:22px; font-weight:700; text-align:center; text-decoration:none; border-radius:12px; color:#fff; background:var(--lam); }
+  a.nut.vien { background:#fff; color:var(--lam); border:2px solid var(--lam); min-height:48px; padding:10px; font-size:18px; }
+  a.lenh { display:block; color:inherit; text-decoration:none; border-left:8px solid #9ca3af; }
+  a.lenh.chay { border-left-color:var(--lam); } a.lenh.toi { border-left-color:var(--cam); } a.lenh.xong { border-left-color:var(--xanh); opacity:.8; }
+  .mk { display:flex; gap:8px; align-items:stretch; } .mk input { flex:1; } .mk button { width:auto; margin-top:8px; min-height:0; padding:0 14px; background:#e5e7eb; color:#111; }
 </style>
 </head>
 <body>
@@ -55,6 +60,13 @@ const API = 'https://script.google.com/macros/s/AKfycbxcZsyg5705dew0XQGE-pjvEgNk
 const ID  = new URLSearchParams(location.search).get('id') || '';
 const KH  = new URLSearchParams(location.search).get('kh') === '1';   // link kiểm hàng: chỉ chụp biên bản + ảnh kiện
 const KT  = 'pxl_trip_' + ID;                         // thông tin chuyến lưu sẵn để mở khi mất sóng
+// Đăng nhập (4.9): phiên lưu trên máy, gắn vào mọi lần gọi máy chủ. Trang cảng / đội trưởng dùng chung phiên này
+const VE  = (v => ['cang.html', 'doitruong.html'].includes(v) ? v : '')(new URLSearchParams(location.search).get('ve'));  // đăng nhập xong quay về trang này
+const layTk = () => localStorage.getItem('pxl_tk') || '';
+const layNv = () => JSON.parse(localStorage.getItem('pxl_nv') || 'null');
+const thamTk = () => layTk() ? '&tk=' + encodeURIComponent(layTk()) : '';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let canDN = !ID && !layTk(), loiDN = '', dangDN = false, nha = JSON.parse(localStorage.getItem('pxl_nha') || 'null');
 const TEN_DAU = ['① Odo trước khi đổ', '② Odo sau khi đổ', '③ Trụ bơm hiện số 00', '④ Trụ bơm số lít đã bơm', '⑤ Xe thấy rõ biển số', '⑥ Hoá đơn (nếu đổ ngoài)'];
 let trip = JSON.parse(localStorage.getItem(KT) || 'null');
 let Q = [];                                           // hàng đợi chờ gửi (đọc từ IndexedDB)
@@ -255,15 +267,17 @@ document.getElementById('f').onchange = async e => {
 /* ---------- Tải chuyến ---------- */
 function trangThai(chu, mau) { const t = document.getElementById('tt'); t.textContent = chu; t.style.background = mau; }
 function capNhatTT() {
-  if (Q.length) trangThai('⏳ Đã lưu trên máy, chờ sóng để gửi (' + Q.length + ')', 'var(--cam)');
+  if (canDN) trangThai('Cần đăng nhập' + (Q.length ? ' · ' + Q.length + ' dữ liệu chờ gửi' : ''), Q.length ? 'var(--cam)' : '#555');
+  else if (Q.length) trangThai('⏳ Đã lưu trên máy, chờ sóng để gửi (' + Q.length + ')', 'var(--cam)');
   else if (daGuiLuc) trangThai('✔ Đã gửi về điều độ lúc ' + p2(daGuiLuc.getHours()) + ':' + p2(daGuiLuc.getMinutes()), 'var(--xanh)');
   else if (navigator.onLine) trangThai('✔ Đã kết nối', 'var(--xanh)');
   else trangThai('Mất sóng – vẫn nhập và chụp bình thường', 'var(--cam)');
 }
 async function taiChuyen() {
-  if (!ID) { trangThai('Link thiếu mã chuyến – bác gọi điều độ', 'var(--do)'); return; }
+  if (!ID) return taiNha();
   try {
-    const r = await (await fetch(API + '?id=' + encodeURIComponent(ID))).json();
+    const r = await (await fetch(API + '?id=' + encodeURIComponent(ID) + thamTk())).json();
+    if (r.dang_nhap) { hetPhien(r.loi); return; }
     if (!r.ok) { trangThai(r.loi, 'var(--do)'); return; }
     trip = r;
     if (r.huy) { await napQ(); for (const x of Q.filter(x => x.id === ID)) await xoaQ(x.k); await napQ(); }
@@ -272,9 +286,89 @@ async function taiChuyen() {
   ve(); capNhatTT();
 }
 
+/* ---------- Đăng nhập và trang chủ ---------- */
+function hetPhien(lyDo) {
+  localStorage.removeItem('pxl_tk');
+  canDN = true; loiDN = lyDo || 'Bạn cần đăng nhập.';
+  trangThai('Cần đăng nhập', 'var(--do)'); ve();
+}
+function oDangNhap() {
+  const cho = Q.length ? `<div class="nho" style="color:var(--cam)">Còn ${Q.length} dữ liệu đã lưu trên máy, đăng nhập xong sẽ gửi tiếp.</div>` : '';
+  return `<div class="the"><h1>Đăng nhập</h1>
+    <div class="nho">Số điện thoại và mật khẩu do điều độ cấp.</div>${cho}
+    <label><b>Số điện thoại</b><input id="sdt" type="tel" inputmode="tel" autocomplete="username" value="${esc(localStorage.getItem('pxl_sdt') || '')}"></label>
+    <label><b>Mật khẩu</b><div class="mk"><input id="mk" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')dangNhap()">
+      <button type="button" onclick="const o=document.getElementById('mk');o.type=o.type==='password'?'text':'password'">👁</button></div></label>
+    ${loiDN ? `<div class="loi" style="margin-top:10px">${esc(loiDN)}</div>` : ''}
+    <button class="xanh" onclick="dangNhap()" ${dangDN ? 'disabled style="opacity:.6"' : ''}>${dangDN ? '⏳ Đang đăng nhập…' : 'ĐĂNG NHẬP'}</button>
+    <div class="nho" style="margin-top:10px">Quên mật khẩu hoặc sai nhiều lần: gọi điều độ cấp lại.</div></div>`;
+}
+async function dangNhap() {
+  if (dangDN) return;
+  const sdt = document.getElementById('sdt').value.trim(), mk = document.getElementById('mk').value;
+  if (!sdt || !mk) { loiDN = 'Nhập số điện thoại và mật khẩu'; ve(); return; }
+  if (!navigator.onLine) { loiDN = 'Đang mất sóng. Cần sóng để đăng nhập.'; ve(); return; }
+  dangDN = true; loiDN = ''; ve();
+  let r;
+  try { r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ loai: 'dangnhap', sdt: sdt, mk: mk }) })).json(); }
+  catch (e) { r = { ok: false, loi: 'Không kết nối được máy chủ, thử lại.' }; }
+  dangDN = false;
+  if (!r.ok) { loiDN = r.loi; ve(); const o = document.getElementById('sdt'); if (o) o.value = sdt; return; }
+  localStorage.setItem('pxl_tk', r.tk); localStorage.setItem('pxl_nv', JSON.stringify(r.nv)); localStorage.setItem('pxl_sdt', sdt);
+  if (VE) { location.replace(VE); return; }
+  canDN = false; loiDN = ''; ve();
+  await taiChuyen(); if (ID) layGPS(); gui();
+}
+function dangXuat() {
+  if (Q.length && !confirm('Còn ' + Q.length + ' dữ liệu chưa gửi. Đăng xuất thì dữ liệu vẫn giữ trên máy và gửi khi đăng nhập lại. Đăng xuất?')) return;
+  ['pxl_tk', 'pxl_nv', 'pxl_nha', 'pxl_dt_tk', 'pxl_dt_thay_tk', 'pxl_cang_data'].forEach(k => localStorage.removeItem(k));
+  nha = null; canDN = true; loiDN = ''; ve(); trangThai('Đã đăng xuất', '#555');
+}
+async function taiNha() {
+  if (!layTk()) { canDN = true; ve(); return; }
+  try {
+    const r = await (await fetch(API + '?ds=1' + thamTk())).json();
+    if (r.dang_nhap) { hetPhien(r.loi); return; }
+    if (r.ok) { nha = r; localStorage.setItem('pxl_nha', JSON.stringify(r)); localStorage.setItem('pxl_nv', JSON.stringify(r.nv)); }
+    else trangThai(r.loi, 'var(--do)');
+  } catch (e) { /* mất sóng: dùng bản đã lưu */ }
+  ve(); if (!canDN) capNhatTT();
+}
+function veNha() {
+  const app = document.getElementById('app'), nv = (nha && nha.nv) || layNv();
+  if (!nv) { app.innerHTML = '<div class="the">Đang tải…</div>'; return; }
+  const vt = nv.vai_tro || [];
+  let h = `<div class="the"><h1>Chào ${esc(nv.ten)}</h1><div class="nho">${esc(vt.join(' · '))}</div></div>`;
+  if (vt.includes('Giao nhận')) h += `<a class="nut" href="cang.html">🏗 Lệnh nhanh tại cảng</a>`;
+  if (vt.includes('Đội trưởng')) h += `<a class="nut" href="doitruong.html">👷 Lệnh tôi phụ trách (đội trưởng)</a>`;
+  if (vt.includes('Lái xe')) {
+    const ds = (nha && nha.lenh) || [];
+    const lop = { 'Đang chạy': 'chay', 'Sắp tới': 'toi', 'Đã xong': 'xong' };
+    h += '<h2 style="margin:18px 4px 6px">Lệnh của bác</h2>';
+    if (!nha) h += '<div class="the">Chưa tải được danh sách. Mở lại khi có sóng.</div>';
+    else if (!ds.length) h += '<div class="the">Chưa có lệnh nào giao cho bác. Điều độ giao lệnh thì sẽ hiện ở đây.</div>';
+    ['Đang chạy', 'Sắp tới', 'Đã xong'].forEach(n => {
+      const nh = ds.filter(l => l.nhom === n);
+      if (!nh.length) return;
+      h += `<div class="nho" style="margin:12px 4px 4px;font-weight:700">${n === 'Đã xong' ? 'Đã xong (7 ngày)' : n} · ${nh.length}</div>`;
+      nh.forEach(l => {
+        const cho = Q.filter(x => x.id === l.id).length;
+        h += `<a class="the lenh ${lop[n]}" href="?id=${encodeURIComponent(l.id)}"><b>${esc(l.ma_lenh)}</b>
+          <div>${esc(l.diem_nhan)} → ${esc(l.diem_giao)}</div>
+          <div class="nho">Kế hoạch: nhận ${esc(l.kh_nhan)} → giao ${esc(l.kh_giao)}</div>
+          ${cho ? `<div class="nho" style="color:var(--cam)">⏳ ${cho} dữ liệu chờ gửi</div>` : ''}</a>`;
+      });
+    });
+  }
+  h += `<button class="phu" onclick="taiNha()">↻ Cập nhật</button><button class="phu" style="background:#9ca3af" onclick="dangXuat()">Đăng xuất</button>`;
+  app.innerHTML = h;
+}
+
 /* ---------- Vẽ trang ---------- */
 function ve() {
   const app = document.getElementById('app');
+  if (canDN) { app.innerHTML = oDangNhap(); return; }
+  if (!ID) { veNha(); return; }
   if (!trip) { app.innerHTML = '<div class="the">Chưa tải được chuyến. Bác mở lại khi có sóng.</div>'; return; }
   if (trip.huy) {
     app.innerHTML = `<div class="the loi" style="color:inherit"><h1>${trip.ma_lenh}</h1>
@@ -295,7 +389,7 @@ function ve() {
   const coBBGN = soBB('GIAO');
   const lyDoDaCo = (trip.ly_do_da_co || []).concat(...choKm.map(x => x.ly_do || []));
 
-  let h = `<div class="the"><h1>${trip.ma_lenh}</h1>
+  let h = (layTk() ? '<a class="nut vien" href="./">← Danh sách lệnh</a><div style="height:10px"></div>' : '') + `<div class="the"><h1>${trip.ma_lenh}</h1>
     <div><b>${trip.loai_hang}</b> – ${trip.khoi_luong}</div>
     <div class="nho">${trip.xe.join('<br>')}</div>
     <div class="nho">Lái xe: ${trip.lai_xe}</div></div>
@@ -587,6 +681,7 @@ async function gui() {
     while (Q.length) {
       const x = Q[0], y = { ...x };
       delete y.k;
+      if (layTk()) y.tk = layTk();                       // phiên lúc gửi (không lưu trong hàng đợi)
       if (y.anh_ma) y.anh_ma = await b64(y.anh_ma);
       if (y.anh instanceof Blob) y.anh = await b64(y.anh);
       else if (Array.isArray(y.anh)) y.anh = await Promise.all(y.anh.map(a => a ? b64(a) : null));
@@ -596,6 +691,7 @@ async function gui() {
       try { r = await (await fetch(API, { method: 'POST', body: JSON.stringify(y) })).json(); }
       catch (e) { break; }
       if (!r.ok && r.thu_lai) break;
+      if (!r.ok && r.dang_nhap) { hetPhien(r.loi); break; }   // giữ nguyên hàng đợi, đăng nhập lại rồi gửi tiếp
       if (!r.ok && x.id === ID) loiGui = 'Không gửi được (' + ({ km: 'mốc ' + (x.moc + 1), bbgn: 'biên bản', dau: 'đổ dầu', ve: 'vé', kien: 'ảnh kiện', suco: 'báo sự cố', suco_bs: 'bổ sung sự cố' }[x.loai]) + '): ' + r.loi + '. Bác làm lại hoặc gọi điều độ.';
       if (r.ok) daGuiLuc = new Date();
       await xoaQ(x.k);
@@ -608,7 +704,9 @@ window.addEventListener('online', gui);
 window.addEventListener('offline', capNhatTT);
 setInterval(() => { if (Q.length) gui(); }, 15000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-napQ().then(() => { ve(); capNhatTT(); return taiChuyen(); }).then(() => { layGPS(); gui(); });
+setInterval(() => { if (!ID && !canDN && !document.hidden && navigator.onLine) taiNha(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (!ID && !canDN && !document.hidden) taiNha(); });
+napQ().then(() => { ve(); capNhatTT(); return canDN ? null : taiChuyen(); }).then(() => { if (ID) layGPS(); if (!canDN) gui(); });
 </script>
 </body>
 </html>

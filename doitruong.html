@@ -30,10 +30,15 @@
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbxcZsyg5705dew0XQGE-pjvEgNkhj_X8UAuJCkn6jvnoYwk-H6vJeKlxzp350luD9U/exec';
 const DT = new URLSearchParams(location.search).get('dt') || '';
-const KT = 'pxl_dt_' + DT;
+// Đăng nhập (dùng chung phiên với trang tài xế): đội trưởng mở thẳng trang này, không cần mã link
+const layTk = () => localStorage.getItem('pxl_tk') || '';
+const NV = JSON.parse(localStorage.getItem('pxl_nv') || 'null');
+const laDT = !!layTk() && !!NV && (NV.vai_tro || []).includes('Đội trưởng');
+const KT = 'pxl_dt_' + (DT || 'tk');
 let d = JSON.parse(localStorage.getItem(KT) || 'null'), loi = '';
 // Lệnh mới: nhớ lúc lần đầu thấy từng lệnh; lệnh thấy trong 60 phút gần nhất (không tính lần mở đầu tiên) có nhãn 🆕
-const KM = 'pxl_dt_thay_' + DT, MOI_PHUT = 60;
+const KM = 'pxl_dt_thay_' + (DT || 'tk'), MOI_PHUT = 60;
+let canDN = '';
 let thay = JSON.parse(localStorage.getItem(KM) || 'null'), soMoi = 0;
 function ghiNhanMoi(ds) {
   const now = Date.now(), dauTien = !thay;
@@ -45,11 +50,18 @@ function ghiNhanMoi(ds) {
 const laMoi = l => thay && thay[l.id] && Date.now() - thay[l.id] < MOI_PHUT * 60000;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function trangThai(chu, mau) { const t = document.getElementById('tt'); t.textContent = chu; t.style.background = mau; }
+function hetPhien(lyDo) {
+  if (laDT) localStorage.removeItem('pxl_tk');
+  canDN = laDT ? 'Phiên đăng nhập đã hết. Bạn đăng nhập lại.' : layTk() ? 'Tài khoản của bạn không có vai trò Đội trưởng. Hỏi điều độ.' : (lyDo || 'Bạn cần đăng nhập.');
+  d = null; localStorage.removeItem(KT); trangThai('Cần đăng nhập', 'var(--do)'); ve();
+}
 async function tai() {
-  if (!DT) { trangThai('Link thiếu mã. Hỏi điều độ link đúng.', 'var(--do)'); return; }
+  if (!DT && !laDT) { hetPhien(layTk() ? '' : 'Trang đội trưởng: bạn đăng nhập để xem lệnh mình phụ trách.'); return; }
+  if (canDN) return;
   if (!d) trangThai('Đang cập nhật…', '#555');
   try {
-    const r = await (await fetch(API + '?dt=' + encodeURIComponent(DT))).json();
+    const r = await (await fetch(API + (DT ? '?dt=' + encodeURIComponent(DT) : '?dtk=1') + (laDT ? '&tk=' + encodeURIComponent(layTk()) : ''))).json();
+    if (r.dang_nhap) { hetPhien(r.loi); return; }
     if (!r.ok) { loi = r.loi; d = null; localStorage.removeItem(KT); }
     else { d = r; loi = ''; localStorage.setItem(KT, JSON.stringify(r)); ghiNhanMoi(r.lenh); }
   } catch (e) { loi = ''; }
@@ -71,12 +83,13 @@ function the(l) {
 }
 function ve() {
   const app = document.getElementById('app');
+  if (canDN) { app.innerHTML = `<div class="the" style="border-color:var(--do);color:var(--do);font-weight:700">${esc(canDN)}</div><a class="nut" href="./?ve=doitruong.html">ĐĂNG NHẬP</a>`; return; }
   if (loi) { trangThai(loi, 'var(--do)'); app.innerHTML = ''; return; }
   if (!d) { app.innerHTML = '<div class="the">Chưa tải được. Mở lại khi có sóng.</div>'; return; }
   trangThai(!navigator.onLine ? 'Mất sóng – đang xem bản lúc ' + d.cap_nhat : soMoi ? '🆕 Có ' + soMoi + ' lệnh mới · ' + d.cap_nhat : '✔ Cập nhật lúc ' + d.cap_nhat + ' · tự cập nhật mỗi phút',
             !navigator.onLine ? 'var(--cam)' : soMoi ? 'var(--lam, #1d4ed8)' : 'var(--xanh)');
   const nhom = [['chay', 'Đang chạy'], ['kh', 'Kế hoạch'], ['giao', 'Đã giao']];
-  let h = `<h1>${esc(d.ten)}</h1><div class="nho">${d.lenh.length} lệnh đang phụ trách</div>`;
+  let h = (layTk() ? '<a class="nut" style="background:#fff;color:var(--lam);border:2px solid var(--lam);min-height:44px;padding:8px;margin:0 0 8px" href="./">← Trang chủ</a>' : '') + `<h1>${esc(d.ten)}</h1><div class="nho">${d.lenh.length} lệnh đang phụ trách</div>`;
   nhom.forEach(([k, t]) => { const ds = d.lenh.filter(l => l.nhom === k); if (ds.length) h += `<h2>${t} (${ds.length})</h2>` + (k === 'giao' ? `<div class="nho">Lệnh giao đủ biên bản và ảnh sẽ rời trang sau ${d.giu_gio || 24} giờ; còn thiếu thì vẫn ở đây.</div>` : '') + ds.map(the).join(''); });
   if (!d.lenh.length) h += '<div class="the">Chưa có lệnh nào. Điều độ hoặc trang cảng chọn bạn làm đội trưởng thì lệnh sẽ hiện ở đây.</div>';
   h += '<button class="phu" onclick="tai()">↻ Cập nhật</button>';
