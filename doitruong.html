@@ -38,7 +38,26 @@ const KT = 'pxl_dt_' + (DT || 'tk');
 let d = JSON.parse(localStorage.getItem(KT) || 'null'), loi = '';
 // Lệnh mới: nhớ lúc lần đầu thấy từng lệnh; lệnh thấy trong 60 phút gần nhất (không tính lần mở đầu tiên) có nhãn 🆕
 const KM = 'pxl_dt_thay_' + (DT || 'tk'), MOI_PHUT = 60;
-let canDN = '';
+let canDN = '', loiMang = null;
+// Gọi máy chủ có giới hạn chờ (4.9.1): không bao giờ treo; lỗi có e.kieu = 'cham' (quá giờ) | 'song' (không kết nối) | 'may_chu' (trả về trang lỗi)
+async function goi(url, opt, giay) {
+  giay = giay || 20;
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const hen = setTimeout(() => { if (ac) ac.abort(); }, giay * 1000);
+  const loi = (kieu, chu) => Object.assign(new Error(kieu), { kieu: kieu, giay: giay, chu: chu || '' });
+  let s;
+  try {
+    const res = await fetch(url, Object.assign({}, opt || {}, ac ? { signal: ac.signal } : {}));
+    s = res.text ? await res.text() : JSON.stringify(await res.json());
+  } catch (e) { throw loi(ac && ac.signal.aborted ? 'cham' : 'song'); }
+  finally { clearTimeout(hen); }
+  try { return JSON.parse(s); }
+  catch (e) { throw loi('may_chu', String(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)); }
+}
+const moTaLoi = e => e.kieu === 'cham' ? 'Máy chủ không trả lời sau ' + e.giay + ' giây – thử lại'
+  : e.kieu === 'may_chu' ? 'Máy chủ báo lỗi: ' + (e.chu || 'không rõ') + ' – chụp màn hình gửi điều độ'
+  : navigator.onLine ? 'Không kết nối được máy chủ – thử lại' : 'Mất sóng';
+
 let thay = JSON.parse(localStorage.getItem(KM) || 'null'), soMoi = 0;
 function ghiNhanMoi(ds) {
   const now = Date.now(), dauTien = !thay;
@@ -60,11 +79,12 @@ async function tai() {
   if (canDN) return;
   if (!d) trangThai('Đang cập nhật…', '#555');
   try {
-    const r = await (await fetch(API + (DT ? '?dt=' + encodeURIComponent(DT) : '?dtk=1') + (laDT ? '&tk=' + encodeURIComponent(layTk()) : ''))).json();
+    const r = await goi(API + (DT ? '?dt=' + encodeURIComponent(DT) : '?dtk=1') + (laDT ? '&tk=' + encodeURIComponent(layTk()) : ''));
+    loiMang = null;
     if (r.dang_nhap) { hetPhien(r.loi); return; }
     if (!r.ok) { loi = r.loi; d = null; localStorage.removeItem(KT); }
     else { d = r; loi = ''; localStorage.setItem(KT, JSON.stringify(r)); ghiNhanMoi(r.lenh); }
-  } catch (e) { loi = ''; }
+  } catch (e) { loi = ''; loiMang = e; }
   ve();
 }
 function the(l) {
@@ -85,7 +105,8 @@ function ve() {
   const app = document.getElementById('app');
   if (canDN) { app.innerHTML = `<div class="the" style="border-color:var(--do);color:var(--do);font-weight:700">${esc(canDN)}</div><a class="nut" href="./?ve=doitruong.html">ĐĂNG NHẬP</a>`; return; }
   if (loi) { trangThai(loi, 'var(--do)'); app.innerHTML = ''; return; }
-  if (!d) { app.innerHTML = '<div class="the">Chưa tải được. Mở lại khi có sóng.</div>'; return; }
+  if (!d) { app.innerHTML = '<div class="the">Chưa tải được. Mở lại khi có sóng.</div>'; if (loiMang) trangThai(moTaLoi(loiMang), 'var(--do)'); return; }
+  if (loiMang && loiMang.kieu !== 'song') trangThai(moTaLoi(loiMang) + ' · đang xem bản lúc ' + d.cap_nhat, 'var(--do)'); else
   trangThai(!navigator.onLine ? 'Mất sóng – đang xem bản lúc ' + d.cap_nhat : soMoi ? '🆕 Có ' + soMoi + ' lệnh mới · ' + d.cap_nhat : '✔ Cập nhật lúc ' + d.cap_nhat + ' · tự cập nhật mỗi phút',
             !navigator.onLine ? 'var(--cam)' : soMoi ? 'var(--lam, #1d4ed8)' : 'var(--xanh)');
   const nhom = [['chay', 'Đang chạy'], ['kh', 'Kế hoạch'], ['giao', 'Đã giao']];

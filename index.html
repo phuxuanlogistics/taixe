@@ -67,6 +67,26 @@ const layNv = () => JSON.parse(localStorage.getItem('pxl_nv') || 'null');
 const thamTk = () => layTk() ? '&tk=' + encodeURIComponent(layTk()) : '';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let canDN = !ID && !layTk(), loiDN = '', dangDN = false, nha = JSON.parse(localStorage.getItem('pxl_nha') || 'null');
+let dangTaiNha = false, ttNha = null, loiTai = null;     // trạng thái tải trang chủ / lỗi mạng lần tải lệnh gần nhất
+// Gọi máy chủ có giới hạn chờ (4.9.1): không bao giờ treo; lỗi có e.kieu = 'cham' (quá giờ) | 'song' (không kết nối) | 'may_chu' (trả về trang lỗi)
+async function goi(url, opt, giay) {
+  giay = giay || 20;
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const hen = setTimeout(() => { if (ac) ac.abort(); }, giay * 1000);
+  const loi = (kieu, chu) => Object.assign(new Error(kieu), { kieu: kieu, giay: giay, chu: chu || '' });
+  let s;
+  try {
+    const res = await fetch(url, Object.assign({}, opt || {}, ac ? { signal: ac.signal } : {}));
+    s = res.text ? await res.text() : JSON.stringify(await res.json());
+  } catch (e) { throw loi(ac && ac.signal.aborted ? 'cham' : 'song'); }
+  finally { clearTimeout(hen); }
+  try { return JSON.parse(s); }
+  catch (e) { throw loi('may_chu', String(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)); }
+}
+const moTaLoi = e => e.kieu === 'cham' ? 'Máy chủ không trả lời sau ' + e.giay + ' giây – thử lại'
+  : e.kieu === 'may_chu' ? 'Máy chủ báo lỗi: ' + (e.chu || 'không rõ') + ' – chụp màn hình gửi điều độ'
+  : navigator.onLine ? 'Không kết nối được máy chủ – thử lại' : 'Mất sóng';
+
 const TEN_DAU = ['① Odo trước khi đổ', '② Odo sau khi đổ', '③ Trụ bơm hiện số 00', '④ Trụ bơm số lít đã bơm', '⑤ Xe thấy rõ biển số', '⑥ Hoá đơn (nếu đổ ngoài)'];
 let trip = JSON.parse(localStorage.getItem(KT) || 'null');
 let Q = [];                                           // hàng đợi chờ gửi (đọc từ IndexedDB)
@@ -178,27 +198,12 @@ function nen(f, o) {
   });
 }
 // Dấu PXL in dưới mỗi ảnh: mã lệnh, biển số, giờ đưa vào app, toạ độ GPS
-function dauAnh(vt, tuThuVien, dc) {
+function dauAnh(vt, tuThuVien) {
   const xe = String((trip.xe || [])[0] || '').replace(/^[^:]*:\s*/, '');
   const t = new Date();
   return ['PXL · ' + trip.ma_lenh + (xe ? ' · ' + xe : '') + ' · ' + p2(t.getDate()) + '/' + p2(t.getMonth() + 1) + '/' + t.getFullYear() + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes()),
-    (vt ? 'GPS ' + vt.lat.toFixed(5) + ', ' + vt.lng.toFixed(5) + ' ±' + vt.ss + ' m' : 'GPS: chưa có vị trí') + (tuThuVien ? ' · ảnh chọn từ máy' : '')]
-    .concat(dc ? ['Tại: ' + dc] : []);
+    (vt ? 'GPS ' + vt.lat.toFixed(5) + ', ' + vt.lng.toFixed(5) + ' ±' + vt.ss + ' m' : 'GPS: chưa có vị trí') + (tuThuVien ? ' · ảnh chọn từ máy' : '')];
 }
-// Tên địa điểm (cần sóng): hỏi máy chủ, nhớ kết quả gần nhất; trong vòng 300 m thì dùng lại. Mất sóng hoặc quá 3 giây thì bỏ qua
-let dcNho = null;                                         // { lat, lng, ten }
-const cachM = (a, b) => { const R = 6371e3, r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return Math.sqrt(x * x + y * y) * R; };
-async function diaChi(vt) {
-  if (!vt) return '';
-  if (dcNho && cachM(dcNho, vt) < 300) return dcNho.ten;
-  if (!navigator.onLine) return '';
-  try {
-    const r = await Promise.race([fetch(API + '?dc=' + vt.lat + ',' + vt.lng).then(x => x.json()), new Promise((_, loi) => setTimeout(loi, 3000))]);
-    if (r && r.ok && r.dia_chi) { dcNho = { lat: vt.lat, lng: vt.lng, ten: r.dia_chi }; return r.dia_chi; }
-  } catch (_) {}
-  return '';
-}
-
 /* ---------- Vị trí GPS: lấy khi bấm chụp và khi lưu; gửi kèm mọi dữ liệu ---------- */
 let gps = null, gpsTuChoi = false;                       // gps = { lat, lng, ss (sai số m), luc (ms) }
 const GPS_HAN = 15 * 60e3;                               // vị trí cũ hơn 15 phút thì không dùng
@@ -254,10 +259,10 @@ document.getElementById('f').onchange = async e => {
   if (!ds.length || !choAnh) return;
   const tuTV = e.target.id === 'fg', nhan = choAnh, hoi = choHoi, tv = choTv, tm = choTM;
   if (tuTV && anhCu(ds, tm ? TM_CU : MOT_NGAY)) return;
-  const vt = await gpsMoi(3000), dc = await diaChi(vt);
+  const vt = await gpsMoi(3000);
   for (const f of hoi ? ds.slice(0, 1) : ds) {
     let b;
-    try { b = await nen(f, { rong: tm ? 1200 : 1024, dau: dauAnh(vt, tuTV, dc) }); } catch (_) { alert('Không đọc được ảnh, bác chụp lại giúp cháu'); return; }
+    try { b = await nen(f, { rong: tm ? 1200 : 1024, dau: dauAnh(vt, tuTV) }); } catch (_) { alert('Không đọc được ảnh, bác chụp lại giúp cháu'); return; }
     if (hoi) { xacNhanAnh(b, nhan, tv, hoi); return; }
     nhan(b);
   }
@@ -269,6 +274,7 @@ function trangThai(chu, mau) { const t = document.getElementById('tt'); t.textCo
 function capNhatTT() {
   if (canDN) trangThai('Cần đăng nhập' + (Q.length ? ' · ' + Q.length + ' dữ liệu chờ gửi' : ''), Q.length ? 'var(--cam)' : '#555');
   else if (Q.length) trangThai('⏳ Đã lưu trên máy, chờ sóng để gửi (' + Q.length + ')', 'var(--cam)');
+  else if (!ID && ttNha) trangThai(ttNha.chu, ttNha.mau);
   else if (daGuiLuc) trangThai('✔ Đã gửi về điều độ lúc ' + p2(daGuiLuc.getHours()) + ':' + p2(daGuiLuc.getMinutes()), 'var(--xanh)');
   else if (navigator.onLine) trangThai('✔ Đã kết nối', 'var(--xanh)');
   else trangThai('Mất sóng – vẫn nhập và chụp bình thường', 'var(--cam)');
@@ -276,14 +282,16 @@ function capNhatTT() {
 async function taiChuyen() {
   if (!ID) return taiNha();
   try {
-    const r = await (await fetch(API + '?id=' + encodeURIComponent(ID) + thamTk())).json();
+    loiTai = null;
+    const r = await goi(API + '?id=' + encodeURIComponent(ID) + thamTk());
     if (r.dang_nhap) { hetPhien(r.loi); return; }
     if (!r.ok) { trangThai(r.loi, 'var(--do)'); return; }
     trip = r;
     if (r.huy) { await napQ(); for (const x of Q.filter(x => x.id === ID)) await xoaQ(x.k); await napQ(); }
     localStorage.setItem(KT, JSON.stringify(r));
-  } catch (e) { /* mất sóng: dùng bản đã lưu */ }
+  } catch (e) { loiTai = e; }                          // mất sóng / chậm: dùng bản đã lưu, báo trên thanh trên cùng
   ve(); capNhatTT();
+  if (loiTai && loiTai.kieu !== 'song' && !Q.length) trangThai(moTaLoi(loiTai) + (trip ? ' · đang xem bản đã lưu, bác vẫn nhập bình thường' : ''), loiTai.kieu === 'cham' ? 'var(--cam)' : 'var(--do)');
 }
 
 /* ---------- Đăng nhập và trang chủ ---------- */
@@ -310,29 +318,41 @@ async function dangNhap() {
   if (!navigator.onLine) { loiDN = 'Đang mất sóng. Cần sóng để đăng nhập.'; ve(); return; }
   dangDN = true; loiDN = ''; ve();
   let r;
-  try { r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ loai: 'dangnhap', sdt: sdt, mk: mk }) })).json(); }
-  catch (e) { r = { ok: false, loi: 'Không kết nối được máy chủ, thử lại.' }; }
+  try { r = await goi(API, { method: 'POST', body: JSON.stringify({ loai: 'dangnhap', sdt: sdt, mk: mk }) }, 30); }
+  catch (e) { r = { ok: false, loi: moTaLoi(e) }; }
   dangDN = false;
   if (!r.ok) { loiDN = r.loi; ve(); const o = document.getElementById('sdt'); if (o) o.value = sdt; return; }
   localStorage.setItem('pxl_tk', r.tk); localStorage.setItem('pxl_nv', JSON.stringify(r.nv)); localStorage.setItem('pxl_sdt', sdt);
   if (VE) { location.replace(VE); return; }
-  canDN = false; loiDN = ''; ve();
-  await taiChuyen(); if (ID) layGPS(); gui();
+  canDN = false; loiDN = '';
+  if (!ID && r.nha && r.nha.ok) { nhanNha(r.nha); ve(); capNhatTT(); }   // máy chủ 4.17 gửi luôn danh sách lệnh: đỡ một lần gọi
+  else { ve(); await taiChuyen(); }
+  if (ID) layGPS(); gui();
 }
 function dangXuat() {
   if (Q.length && !confirm('Còn ' + Q.length + ' dữ liệu chưa gửi. Đăng xuất thì dữ liệu vẫn giữ trên máy và gửi khi đăng nhập lại. Đăng xuất?')) return;
   ['pxl_tk', 'pxl_nv', 'pxl_nha', 'pxl_dt_tk', 'pxl_dt_thay_tk', 'pxl_cang_data'].forEach(k => localStorage.removeItem(k));
   nha = null; canDN = true; loiDN = ''; ve(); trangThai('Đã đăng xuất', '#555');
 }
+function nhanNha(r, t0) {
+  const t = new Date();
+  r.luc = p2(t.getHours()) + ':' + p2(t.getMinutes());
+  nha = r; localStorage.setItem('pxl_nha', JSON.stringify(r)); localStorage.setItem('pxl_nv', JSON.stringify(r.nv));
+  ttNha = { chu: '✔ Cập nhật lúc ' + r.luc + (t0 ? ' (' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' giây)' : ''), mau: 'var(--xanh)' };
+}
 async function taiNha() {
   if (!layTk()) { canDN = true; ve(); return; }
+  if (dangTaiNha) return;
+  dangTaiNha = true; ve(); trangThai('⏳ Đang cập nhật danh sách…', '#555');
+  const t0 = Date.now();
   try {
-    const r = await (await fetch(API + '?ds=1' + thamTk())).json();
-    if (r.dang_nhap) { hetPhien(r.loi); return; }
-    if (r.ok) { nha = r; localStorage.setItem('pxl_nha', JSON.stringify(r)); localStorage.setItem('pxl_nv', JSON.stringify(r.nv)); }
-    else trangThai(r.loi, 'var(--do)');
-  } catch (e) { /* mất sóng: dùng bản đã lưu */ }
-  ve(); if (!canDN) capNhatTT();
+    const r = await goi(API + '?ds=1' + thamTk());
+    if (r.dang_nhap) { dangTaiNha = false; hetPhien(r.loi); return; }
+    if (r.ok) nhanNha(r, t0); else ttNha = { chu: r.loi, mau: 'var(--do)' };
+  } catch (e) {
+    ttNha = { chu: moTaLoi(e) + (nha && nha.luc ? ' · đang xem danh sách lúc ' + nha.luc : ''), mau: e.kieu === 'song' ? 'var(--cam)' : 'var(--do)' };
+  }
+  dangTaiNha = false; ve(); if (!canDN) capNhatTT();
 }
 function veNha() {
   const app = document.getElementById('app'), nv = (nha && nha.nv) || layNv();
@@ -360,7 +380,7 @@ function veNha() {
       });
     });
   }
-  h += `<button class="phu" onclick="taiNha()">↻ Cập nhật</button><button class="phu" style="background:#9ca3af" onclick="dangXuat()">Đăng xuất</button>`;
+  h += `<button class="phu" onclick="taiNha()" ${dangTaiNha ? 'disabled style="opacity:.6"' : ''}>${dangTaiNha ? '⏳ Đang cập nhật…' : '↻ Cập nhật'}</button><button class="phu" style="background:#9ca3af" onclick="dangXuat()">Đăng xuất</button>`;
   app.innerHTML = h;
 }
 
@@ -676,6 +696,7 @@ async function guiVe() {
 async function gui() {
   if (dangGui) return;
   dangGui = true;
+  let daGuiGi = false;
   try {
     await napQ();
     while (Q.length) {
@@ -688,16 +709,17 @@ async function gui() {
       if (Array.isArray(y.bb)) y.bb = await Promise.all(y.bb.map(a => a ? b64(a) : null));
       if (Array.isArray(y.anh_hang)) y.anh_hang = await Promise.all(y.anh_hang.map(a => b64(a)));
       let r;
-      try { r = await (await fetch(API, { method: 'POST', body: JSON.stringify(y) })).json(); }
+      try { r = await goi(API, { method: 'POST', body: JSON.stringify(y) }, 90); }   // ảnh lớn, sóng yếu: chờ tới 90 giây; quá thì gửi lại sau (máy chủ bỏ gói trùng)
       catch (e) { break; }
       if (!r.ok && r.thu_lai) break;
       if (!r.ok && r.dang_nhap) { hetPhien(r.loi); break; }   // giữ nguyên hàng đợi, đăng nhập lại rồi gửi tiếp
       if (!r.ok && x.id === ID) loiGui = 'Không gửi được (' + ({ km: 'mốc ' + (x.moc + 1), bbgn: 'biên bản', dau: 'đổ dầu', ve: 'vé', kien: 'ảnh kiện', suco: 'báo sự cố', suco_bs: 'bổ sung sự cố' }[x.loai]) + '): ' + r.loi + '. Bác làm lại hoặc gọi điều độ.';
       if (r.ok) daGuiLuc = new Date();
+      daGuiGi = true;
       await xoaQ(x.k);
     }
   } finally { dangGui = false; }
-  await taiChuyen();
+  if (ID || daGuiGi) await taiChuyen();                   // trang chủ: chỉ tải lại danh sách khi vừa gửi dữ liệu (đỡ gọi thừa)
 }
 
 window.addEventListener('online', gui);

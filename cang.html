@@ -44,6 +44,25 @@ const layTk = () => localStorage.getItem('pxl_tk') || '';
 const NV = JSON.parse(localStorage.getItem('pxl_nv') || 'null');
 const laGN = !!layTk() && !!NV && (NV.vai_tro || []).includes('Giao nhận');
 let canDN = '';                                                             // lý do cần đăng nhập (rỗng = không cần)
+// Gọi máy chủ có giới hạn chờ (4.9.1): không bao giờ treo; lỗi có e.kieu = 'cham' (quá giờ) | 'song' (không kết nối) | 'may_chu' (trả về trang lỗi)
+async function goi(url, opt, giay) {
+  giay = giay || 20;
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const hen = setTimeout(() => { if (ac) ac.abort(); }, giay * 1000);
+  const loi = (kieu, chu) => Object.assign(new Error(kieu), { kieu: kieu, giay: giay, chu: chu || '' });
+  let s;
+  try {
+    const res = await fetch(url, Object.assign({}, opt || {}, ac ? { signal: ac.signal } : {}));
+    s = res.text ? await res.text() : JSON.stringify(await res.json());
+  } catch (e) { throw loi(ac && ac.signal.aborted ? 'cham' : 'song'); }
+  finally { clearTimeout(hen); }
+  try { return JSON.parse(s); }
+  catch (e) { throw loi('may_chu', String(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)); }
+}
+const moTaLoi = e => e.kieu === 'cham' ? 'Máy chủ không trả lời sau ' + e.giay + ' giây – thử lại'
+  : e.kieu === 'may_chu' ? 'Máy chủ báo lỗi: ' + (e.chu || 'không rõ') + ' – chụp màn hình gửi điều độ'
+  : navigator.onLine ? 'Không kết nối được máy chủ – thử lại' : 'Mất sóng';
+
 const SO_ANH = 2;
 let data = JSON.parse(localStorage.getItem('pxl_cang_data') || 'null');
 let ten = localStorage.getItem('pxl_cang_ten') || '';
@@ -110,12 +129,12 @@ function hetPhien(lyDo) {
 async function tai() {
   if (!K && !laGN) { hetPhien(layTk() ? '' : 'Trang cảng dành cho giao nhận. Bạn đăng nhập để dùng.'); return; }
   try {
-    const r = await (await fetch(API + '?cang=1&k=' + encodeURIComponent(K) + (laGN ? '&tk=' + encodeURIComponent(layTk()) : ''))).json();
+    const r = await goi(API + '?cang=1&k=' + encodeURIComponent(K) + (laGN ? '&tk=' + encodeURIComponent(layTk()) : ''));
     if (r.dang_nhap) { hetPhien(r.loi); return; }
     if (!r.ok) { trangThai(r.loi, 'var(--do)'); data = null; ve(); return; }
     data = r; localStorage.setItem('pxl_cang_data', JSON.stringify(r));
     if (!f.dot || !r.dot.includes(f.dot)) f.dot = r.dot[0] || '';
-  } catch (e) { /* mất sóng: dùng bản đã lưu */ }
+  } catch (e) { ve(); capNhatTT(); if (e.kieu !== 'song') trangThai(moTaLoi(e), 'var(--do)'); return; }   // mất sóng / chậm: dùng bản đã lưu
   ve(); capNhatTT();
 }
 
@@ -215,10 +234,10 @@ async function tao() {
   dangTao = true; loi = ''; ve(); capNhatTT();
   let r;
   try {
-    r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ loai: 'taolenh', k: K, ...(laGN ? { tk: layTk() } : {}), op: opTao, gio: new Date().toISOString(),
+    r = await goi(API, { method: 'POST', body: JSON.stringify({ loai: 'taolenh', k: K, ...(laGN ? { tk: layTk() } : {}), op: opTao, gio: new Date().toISOString(),
       nguoi_lap: data.nguoi_lap || ten.trim(), kien: f.kien, diem_giao: f.toi, xe_keo: f.keo, mooc: f.mooc, lai_xe: f.lai, doi_truong: f.dt,
-      kh_giao: new Date(f.kh).toISOString(), ghi_chu: f.gc }) })).json();
-  } catch (e) { r = { ok: false, loi: 'Không gửi được (mạng yếu)', thu_lai: true }; }
+      kh_giao: new Date(f.kh).toISOString(), ghi_chu: f.gc }) }, 40);
+  } catch (e) { r = { ok: false, loi: moTaLoi(e), thu_lai: true }; }                 // bấm lại dùng cùng mã: máy chủ không tạo trùng
   dangTao = false; capNhatTT();
   if (r.dang_nhap) { opTao = null; hetPhien(r.loi); return; }
   if (!r.ok) { loi = r.loi + (r.thu_lai ? '. Bấm TẠO LỆNH lại.' : ''); if (!r.thu_lai) opTao = null; ve(); window.scrollTo(0, document.body.scrollHeight); return; }
@@ -259,7 +278,7 @@ async function gui() {
       if (y.anh_ma) y.anh_ma = await b64(y.anh_ma);
       if (y.anh instanceof Blob) y.anh = await b64(y.anh);
       else if (Array.isArray(y.anh)) y.anh = await Promise.all(y.anh.map(v => v ? b64(v) : null));
-      let r; try { r = await (await fetch(API, { method: 'POST', body: JSON.stringify(y) })).json(); } catch (e) { break; }
+      let r; try { r = await goi(API, { method: 'POST', body: JSON.stringify(y) }, 90); } catch (e) { break; }
       if (!r.ok && r.thu_lai) break;
       if (!r.ok && r.dang_nhap) { hetPhien(r.loi); break; }                    // giữ ảnh trong hàng đợi
       if (!r.ok) loi = 'Ảnh của lệnh vừa tạo bị từ chối: ' + r.loi + '. Báo điều độ.';
