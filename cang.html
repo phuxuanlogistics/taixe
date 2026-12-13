@@ -92,7 +92,7 @@ const _url = new WeakMap();
 const hinh = b => { if (!_url.has(b)) _url.set(b, URL.createObjectURL(b)); return `<img class="anh" src="${_url.get(b)}">`; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const kienCua = id => (data.kien || []).find(x => x.id === id) || {};
-// Nhiều cảng (4.20): chọn cảng nhận hàng; kiện, đợt hàng chỉ lấy ở cảng đã chọn. Máy chủ cũ (không có data.cang) → như trước
+// Nhiều cảng (4.20): chọn cảng nhận hàng; kiện, tàu (ma_dot) chỉ lấy ở cảng đã chọn. Máy chủ cũ (không có data.cang) → như trước
 const coCang = () => !!(data && data.cang && data.cang.length);
 const kienCang = () => (data.kien || []).filter(k => !coCang() || k.vi_tri === f.cang);
 const dotCang = () => [...new Set(kienCang().map(k => k.ma_dot))];
@@ -174,7 +174,7 @@ function ve() {
       : `<label><b>Người lập</b><input id="ten" value="${esc(ten)}" placeholder="Họ tên của bạn" oninput="ten=this.value;localStorage.setItem('pxl_cang_ten',ten)"></label>`}
     ${coCang() ? `<label><b>Cảng nhận hàng</b><select onchange="chonCang(this.value)">${f.cang ? '' : '<option value="">— chọn cảng —</option>'}${dsCang().map(c => `<option value="${esc(c.ma)}" ${c.ma === f.cang ? 'selected' : ''}>${esc(c.ten)} (${c.so_kien} kiện)</option>`).join('')}</select></label>` : ''}
     ${coCang() && !f.cang ? '<div class="nho" style="margin-top:8px">Chọn cảng bạn đang đứng để thấy kiện ở cảng đó.</div>'
-      : `<label><b>Đợt hàng</b><select onchange="f.dot=this.value;f.kien=[];ve()">${(coCang() ? dotCang() : data.dot).map(d => `<option ${d === f.dot ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+      : `<label><b>Tàu</b><select onchange="f.dot=this.value;f.kien=[];ve()">${(coCang() ? dotCang() : data.dot).map(d => `<option ${d === f.dot ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
     ${(coCang() ? dotCang() : data.dot).length ? '' : '<div class="loi">Không còn kiện nào ở cảng này.</div>'}`}</div>`;
   if (coCang() && !f.cang) { app.innerHTML = h; return; }
 
