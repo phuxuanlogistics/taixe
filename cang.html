@@ -71,7 +71,7 @@ let Q = [], dangGui = false, choAnh = null, loi = '', tim = '', themKien = false
 let f = null; f = moi();
 function moi() {
   const d = new Date(Date.now() + 24 * 3600000), p = n => String(n).padStart(2, '0');
-  return { dot: (f && f.dot) || '', kien: [], anh: {}, toi: '', keo: '', mooc: '', lai: '', dt: '', bb: [], gc: '',
+  return { cang: (f && f.cang) || localStorage.getItem('pxl_cang_chon') || '', dot: (f && f.dot) || '', kien: [], anh: {}, toi: '', keo: '', mooc: '', lai: '', dt: '', bb: [], gc: '',
     kh: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}` };
 }
 
@@ -92,6 +92,24 @@ const _url = new WeakMap();
 const hinh = b => { if (!_url.has(b)) _url.set(b, URL.createObjectURL(b)); return `<img class="anh" src="${_url.get(b)}">`; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const kienCua = id => (data.kien || []).find(x => x.id === id) || {};
+// Nhiều cảng (4.20): chọn cảng nhận hàng; kiện, đợt hàng chỉ lấy ở cảng đã chọn. Máy chủ cũ (không có data.cang) → như trước
+const coCang = () => !!(data && data.cang && data.cang.length);
+const kienCang = () => (data.kien || []).filter(k => !coCang() || k.vi_tri === f.cang);
+const dotCang = () => [...new Set(kienCang().map(k => k.ma_dot))];
+const dsCang = () => data.cang.filter(c => c.so_kien > 0 || c.ma === f.cang);   // chỉ cảng đang có kiện chờ (+ cảng đang chọn): tránh mã trùng, cảng trống
+function datCang() {                                       // giữ cảng đã nhớ; chưa có thì tự chọn khi chỉ 1 cảng có kiện (hoặc chỉ có 1 cảng)
+  if (!coCang()) return;
+  if (!data.cang.some(c => c.ma === f.cang)) {
+    const coKien = data.cang.filter(c => c.so_kien > 0);
+    f.cang = data.cang.length === 1 ? data.cang[0].ma : coKien.length === 1 ? coKien[0].ma : '';
+  }
+  if (!dotCang().includes(f.dot)) f.dot = dotCang()[0] || '';
+}
+function chonCang(v) {
+  f.cang = v; f.kien = []; f.anh = {}; tim = ''; themKien = false;
+  if (v) localStorage.setItem('pxl_cang_chon', v);
+  f.dot = dotCang()[0] || ''; ve();
+}
 const a = id => f.anh[id] || (f.anh[id] = { ma: null, anh: [], tt: '', gc: '' });
 const duAnh = id => { const x = a(id); return x.ma && 1 + x.anh.length >= SO_ANH; };
 function nen(file) { return new Promise((ok, no) => { const img = new Image();
@@ -133,7 +151,7 @@ async function tai() {
     if (r.dang_nhap) { hetPhien(r.loi); return; }
     if (!r.ok) { trangThai(r.loi, 'var(--do)'); data = null; ve(); return; }
     data = r; localStorage.setItem('pxl_cang_data', JSON.stringify(r));
-    if (!f.dot || !r.dot.includes(f.dot)) f.dot = r.dot[0] || '';
+    if (coCang()) datCang(); else if (!f.dot || !r.dot.includes(f.dot)) f.dot = r.dot[0] || '';
   } catch (e) { ve(); capNhatTT(); if (e.kieu !== 'song') trangThai(moTaLoi(e), 'var(--do)'); return; }   // mất sóng / chậm: dùng bản đã lưu
   ve(); capNhatTT();
 }
@@ -154,8 +172,11 @@ function ve() {
   h += `<div class="the"><h1>Lệnh nhanh tại cảng</h1>
     ${data.nguoi_lap ? `<div style="margin-top:10px"><b>Người lập:</b> ${esc(data.nguoi_lap)} <span class="nho">(theo tài khoản)</span></div>`
       : `<label><b>Người lập</b><input id="ten" value="${esc(ten)}" placeholder="Họ tên của bạn" oninput="ten=this.value;localStorage.setItem('pxl_cang_ten',ten)"></label>`}
-    <label><b>Đợt hàng</b><select onchange="f.dot=this.value;f.kien=[];ve()">${data.dot.map(d => `<option ${d === f.dot ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
-    ${data.dot.length ? '' : '<div class="loi">Không còn kiện nào ở cảng.</div>'}</div>`;
+    ${coCang() ? `<label><b>Cảng nhận hàng</b><select onchange="chonCang(this.value)">${f.cang ? '' : '<option value="">— chọn cảng —</option>'}${dsCang().map(c => `<option value="${esc(c.ma)}" ${c.ma === f.cang ? 'selected' : ''}>${esc(c.ten)} (${c.so_kien} kiện)</option>`).join('')}</select></label>` : ''}
+    ${coCang() && !f.cang ? '<div class="nho" style="margin-top:8px">Chọn cảng bạn đang đứng để thấy kiện ở cảng đó.</div>'
+      : `<label><b>Đợt hàng</b><select onchange="f.dot=this.value;f.kien=[];ve()">${(coCang() ? dotCang() : data.dot).map(d => `<option ${d === f.dot ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+    ${(coCang() ? dotCang() : data.dot).length ? '' : '<div class="loi">Không còn kiện nào ở cảng này.</div>'}`}</div>`;
+  if (coCang() && !f.cang) { app.innerHTML = h; return; }
 
   // Kiện
   h += `<div class="the"><h2>① Kiện lên xe</h2>`;
@@ -202,7 +223,7 @@ function ve() {
 }
 
 function dsKetQua() {
-  const ds = (data.kien || []).filter(k => k.ma_dot === f.dot && !f.kien.includes(k.id) && (!tim || (k.ma + ' ' + (k.tim || '')).toLowerCase().includes(tim.toLowerCase())))
+  const ds = kienCang().filter(k => k.ma_dot === f.dot && !f.kien.includes(k.id) && (!tim || (k.ma + ' ' + (k.tim || '')).toLowerCase().includes(tim.toLowerCase())))
     .sort((x, y) => (f.kien.length ? (x.chinh - y.chinh) : (y.chinh - x.chinh))).slice(0, 12);
   return ds.map(k => `<button class="kq" onclick="chonKien('${k.id}')">${esc(k.ma)} · ${esc(k.loai)}${k.bo_canh ? ' · <b>bộ ' + esc(k.bo_canh) + '</b>' : ''} · ${k.gw} t</button>`).join('') || '<div class="nho">Không có kiện khớp ở cảng.</div>';
 }
@@ -214,6 +235,7 @@ function boKien(id) { f.kien = f.kien.filter(x => x !== id); delete f.anh[id]; v
 /* ---------- Tạo lệnh ---------- */
 function kiemTra() {
   if (!data.nguoi_lap && !ten.trim()) return 'Nhập tên người lập';
+  if (coCang() && !f.cang) return 'Chưa chọn cảng nhận hàng';
   if (!f.kien.length) return 'Chưa chọn kiện';
   const thieu = f.kien.filter(id => !duAnh(id)).map(id => kienCua(id).ma);
   if (thieu.length) return 'Chưa đủ ảnh kiện: ' + thieu.join(', ');
@@ -235,7 +257,7 @@ async function tao() {
   let r;
   try {
     r = await goi(API, { method: 'POST', body: JSON.stringify({ loai: 'taolenh', k: K, ...(laGN ? { tk: layTk() } : {}), op: opTao, gio: new Date().toISOString(),
-      nguoi_lap: data.nguoi_lap || ten.trim(), kien: f.kien, diem_giao: f.toi, xe_keo: f.keo, mooc: f.mooc, lai_xe: f.lai, doi_truong: f.dt,
+      nguoi_lap: data.nguoi_lap || ten.trim(), kien: f.kien, ...(coCang() ? { diem_nhan: f.cang } : {}), diem_giao: f.toi, xe_keo: f.keo, mooc: f.mooc, lai_xe: f.lai, doi_truong: f.dt,
       kh_giao: new Date(f.kh).toISOString(), ghi_chu: f.gc }) }, 40);
   } catch (e) { r = { ok: false, loi: moTaLoi(e), thu_lai: true }; }                 // bấm lại dùng cùng mã: máy chủ không tạo trùng
   dangTao = false; capNhatTT();
