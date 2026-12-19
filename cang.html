@@ -80,7 +80,7 @@ let moO = '', timO = '';                                                   // ô
 let f = null; f = moi();
 function moi() {
   const d = new Date(Date.now() + 24 * 3600000), p = n => String(n).padStart(2, '0');
-  return { cang: (f && f.cang) || localStorage.getItem('pxl_cang_chon') || '', dot: (f && f.dot) || '', kien: [], anh: {}, toi: '', keo: '', mooc: '', lai: '', dt: '', bb: [], gc: '',
+  return { cang: (f && f.cang) || localStorage.getItem('pxl_cang_chon') || '', dot: (f && f.dot) || '', kien: [], anh: {}, toi: '', keo: '', mooc: '', lai: '', dt: '', bb: [], gc: '', nt: '', ntGc: '',
     kh: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}` };
 }
 
@@ -174,7 +174,7 @@ function ve() {
   let h = layTk() ? '<a href="./"><button class="vien" style="margin:0 0 10px">← Trang chủ</button></a>' : '';
   if (ketQua) h += `<div class="the xong"><h2>✔ Đã tạo lệnh ${esc(ketQua.ma_lenh)}</h2>
     <div class="nho">Ảnh và biên bản đang gửi lên (thanh trên cùng).</div>
-    <button class="xanh" onclick="guiLink('tx')">📤 Gửi link cho tài xế</button>
+    ${ketQua.nt ? '<div class="nho">Lệnh thầu phụ: điều độ nhập các mốc trên AppSheet; giao nhận, đội trưởng kiểm hàng như thường.</div>' : `<button class="xanh" onclick="guiLink('tx')">📤 Gửi link cho tài xế</button>`}
     ${ketQua.dtTen ? `<button class="vien" onclick="baoDoiTruong()">📣 Báo đội trưởng ${esc(ketQua.dtTen)}</button>`
                    : `<button class="vien" onclick="guiLink('kh')">📤 Gửi link kiểm hàng</button>`}
     <button class="phu" onclick="ketQua=null;ve()">Đóng</button></div>`;
@@ -209,7 +209,13 @@ function ve() {
   h += `</div>`;
 
   // Chuyến: ô chọn có tìm (gõ biển số, mã xe, tên – không dấu cũng được); xe / người đang chạy lệnh khác hiện mờ, không chọn được
-  h += `<div class="the"><h2>② Chuyến</h2>${['toi', 'keo', 'mooc', 'lai', 'dt'].map(oChon).join('')}
+  const dsNT = data.nha_thau || [];                                         // 4.29: thầu phụ – xe, lái xe không bắt buộc
+  h += `<div class="the"><h2>② Chuyến</h2>
+    ${dsNT.length ? `<label><b>Đơn vị chạy</b></label><div>${[{ ma: '', ten: 'PXL' }].concat(dsNT.map(x => ({ ma: x.ma, ten: 'Thầu phụ – ' + x.ten })))
+      .map(x => `<button class="chip ${f.nt === x.ma ? 'chon' : ''}" onclick="datNT('${esc(x.ma)}')">${esc(x.ten)}</button>`).join('')}</div>` : ''}
+    ${f.nt ? `<div class="nho" style="margin-top:6px">Xe kéo và lái xe của thầu phụ <b>không bắt buộc</b>: có trong danh sách thì chọn, chưa có thì ghi vào ô dưới.</div>
+      <textarea rows="2" placeholder="Biển số / lái xe thầu phụ (nếu biết), vd 29C-123.45, anh Hùng 0912…" oninput="f.ntGc=this.value">${esc(f.ntGc)}</textarea>` : ''}
+    ${['toi', 'keo', 'mooc', 'lai', 'dt'].map(oChon).join('')}
     <label><b>Dự kiến tới nơi</b><input type="datetime-local" value="${f.kh}" onchange="f.kh=this.value"></label>
     <textarea rows="2" placeholder="Ghi chú (nếu có)" oninput="f.gc=this.value">${esc(f.gc)}</textarea></div>`;
 
@@ -244,18 +250,19 @@ const O = {
   lai:  { nhan: 'Lái xe', rong: '— chọn —', ds: () => data.lai_xe, hien: x => x.ten, tk: x => x.ten + ' ' + x.ma },
   dt:   { nhan: 'Đội trưởng', rong: '(không có)', trong: 1, ds: () => data.doi_truong, hien: x => x.ten, tk: x => x.ten + ' ' + x.ma }
 };
+const tuyY = k => f.nt && (k === 'keo' || k === 'lai');                    // 4.29: lệnh thầu phụ không bắt buộc xe kéo, lái xe
 function oChon(k) {
-  const c = O[k], gt = (c.ds() || []).find(x => x.ma === f[k]);
-  const nut = `<button class="o ${gt ? '' : 'trong'}" onclick="moChon('${k}')">${gt ? esc(c.hien(gt)) : esc(c.rong)} ▾</button>`;
-  if (moO !== k) return `<label><b>${c.nhan}</b></label>${nut}`;
-  return `<label><b>${c.nhan}</b></label><input id="timO" value="${esc(timO)}" placeholder="Gõ để tìm (biển số, mã, tên)" inputmode="search" autocomplete="off" oninput="timO=this.value;veO()">
+  const c = O[k], gt = (c.ds() || []).find(x => x.ma === f[k]), nhan = c.nhan + (tuyY(k) ? ' <span class="nho">(không bắt buộc)</span>' : '');
+  const nut = `<button class="o ${gt ? '' : 'trong'}" onclick="moChon('${k}')">${gt ? esc(c.hien(gt)) : esc(tuyY(k) ? '(chưa biết)' : c.rong)} ▾</button>`;
+  if (moO !== k) return `<label><b>${nhan}</b></label>${nut}`;
+  return `<label><b>${nhan}</b></label><input id="timO" value="${esc(timO)}" placeholder="Gõ để tìm (biển số, mã, tên)" inputmode="search" autocomplete="off" oninput="timO=this.value;veO()">
     <div class="cuon" id="dsO">${dsO()}</div><button class="phu" onclick="moO='';ve()">Đóng</button>`;
 }
 function dsO() {
   const c = O[moO], ds = (c.ds() || []).filter(x => khop(c.tk(x), timO))
     .sort((x, y) => (!!x.ban - !!y.ban) || (c.nhom ? String(c.nhom(x)).localeCompare(String(c.nhom(y)), 'vi') : 0) || String(c.hien(x)).localeCompare(String(c.hien(y)), 'vi', { numeric: true }));
   let h = `<div class="nho" style="padding:6px 4px 0">${ds.length} mục${timO ? ' khớp' : ''}${ds.some(x => x.ban) ? ' · mục mờ = đang chạy lệnh khác' : ''}</div>`;
-  if (c.trong) h += `<button class="kq" onclick="datO('')">${esc(c.rong)}</button>`;
+  if (c.trong || tuyY(moO)) h += `<button class="kq" onclick="datO('')">${esc(c.trong ? c.rong : '(chưa biết)')}</button>`;
   let nhom = null;
   ds.forEach(x => {
     if (c.nhom && !x.ban && c.nhom(x) !== nhom) { nhom = c.nhom(x); h += `<div class="nhom">${esc(nhom)}</div>`; }
@@ -267,6 +274,7 @@ function dsO() {
 function moChon(k) { moO = k; timO = ''; ve(); const i = document.getElementById('timO'); if (i) i.focus(); }
 function veO() { const o = document.getElementById('dsO'); if (o) o.innerHTML = dsO(); }
 function datO(v) { f[moO] = v; moO = ''; timO = ''; ve(); }
+function datNT(v) { f.nt = v; if (!v) f.ntGc = ''; moO = ''; ve(); }
 function timKien(v) { tim = v; veKetQua(); }
 function veKetQua() { const o = document.getElementById('kqKien'); if (o) o.innerHTML = dsKetQua(); }
 function chonKien(id) { f.kien.push(id); themKien = false; tim = ''; ve(); }
@@ -282,15 +290,16 @@ function kiemTra() {
   const moTa = f.kien.filter(id => ['Hư hỏng', 'Thiếu'].includes(a(id).tt) && !a(id).gc.trim()).map(id => kienCua(id).ma);
   if (moTa.length) return 'Ghi mô tả cho kiện: ' + moTa.join(', ');
   if (!f.toi) return 'Chưa chọn điểm tới';
-  if (!f.keo) return 'Chưa chọn xe kéo';
-  if (!f.lai) return 'Chưa chọn lái xe';
+  if (!f.nt && !f.keo) return 'Chưa chọn xe kéo';
+  if (!f.nt && !f.lai) return 'Chưa chọn lái xe';
   return '';
 }
 async function tao() {
   loi = kiemTra(); if (loi) { ve(); window.scrollTo(0, document.body.scrollHeight); return; }
   if (!navigator.onLine) { loi = 'Đang mất sóng. Cần sóng để tạo lệnh.'; ve(); return; }
   const toi = data.diem_toi.find(x => x.ma === f.toi);
-  if (!confirm('Tạo lệnh: ' + f.kien.map(id => kienCua(id).ma).join(' + ') + ' → ' + toi.ten + ', xe ' + f.keo + '?')) return;
+  const ntTen = f.nt ? ((data.nha_thau || []).find(x => x.ma === f.nt) || {}).ten || f.nt : '';
+  if (!confirm('Tạo lệnh: ' + f.kien.map(id => kienCua(id).ma).join(' + ') + ' → ' + toi.ten + (f.nt ? ', thầu phụ ' + ntTen + (f.keo ? ', xe ' + f.keo : '') : ', xe ' + f.keo) + '?')) return;
   opTao = opTao || maLuot();                                              // bấm lại sau lỗi mạng: cùng mã, không tạo trùng
   if (dangTao) return;
   dangTao = true; loi = ''; ve(); capNhatTT();
@@ -298,7 +307,7 @@ async function tao() {
   try {
     r = await goi(API, { method: 'POST', body: JSON.stringify({ loai: 'taolenh', k: K, ...(laGN ? { tk: layTk() } : {}), op: opTao, gio: new Date().toISOString(),
       nguoi_lap: data.nguoi_lap || ten.trim(), kien: f.kien, ...(coCang() ? { diem_nhan: f.cang } : {}), diem_giao: f.toi, xe_keo: f.keo, mooc: f.mooc, lai_xe: f.lai, doi_truong: f.dt,
-      kh_giao: new Date(f.kh).toISOString(), ghi_chu: f.gc }) }, 40);
+      kh_giao: new Date(f.kh).toISOString(), ghi_chu: f.gc, ...(f.nt ? { nha_thau: f.nt, nt_ghi_chu: f.ntGc.trim() } : {}) }) }, 40);
   } catch (e) { r = { ok: false, loi: moTaLoi(e), thu_lai: true }; }                 // bấm lại dùng cùng mã: máy chủ không tạo trùng
   dangTao = false; capNhatTT();
   if (r.dang_nhap) { opTao = null; hetPhien(r.loi); return; }
@@ -310,7 +319,8 @@ async function tao() {
   const tim1 = (ds, ma) => (ds || []).find(x => x.ma === ma) || {};
   ketQua = { ma_lenh: r.ma_lenh, id: r.id, dtTen: f.dt ? (tim1(data.doi_truong, f.dt).ten || f.dt) : '',
     kien: f.kien.map(id => kienCua(id).ma).join(' + '), toi: tim1(data.diem_toi, f.toi).ten || f.toi,
-    xe: f.keo + (tim1(data.xe, f.keo).bien ? ' · ' + tim1(data.xe, f.keo).bien : ''), lai: tim1(data.lai_xe, f.lai).ten || f.lai, kh: f.kh };
+    xe: f.keo ? f.keo + (tim1(data.xe, f.keo).bien ? ' · ' + tim1(data.xe, f.keo).bien : '') : (f.nt ? 'thầu phụ ' + (tim1(data.nha_thau, f.nt).ten || f.nt) + (f.ntGc.trim() ? ' (' + f.ntGc.trim() + ')' : '') : ''),
+    lai: tim1(data.lai_xe, f.lai).ten || f.lai || (f.nt ? 'thầu phụ' : ''), nt: f.nt, kh: f.kh };
   opTao = null; loi = ''; f = moi();
   ve(); window.scrollTo(0, 0); capNhatTT(); gui(); tai();
 }
