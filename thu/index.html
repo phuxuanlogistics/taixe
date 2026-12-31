@@ -66,7 +66,7 @@ const ID  = new URLSearchParams(location.search).get('id') || '';
 const KH  = new URLSearchParams(location.search).get('kh') === '1';   // link kiểm hàng: chỉ chụp biên bản + ảnh kiện
 const KT  = 'pxlthu_trip_' + ID;                         // thông tin chuyến lưu sẵn để mở khi mất sóng
 // Đăng nhập (4.9): phiên lưu trên máy, gắn vào mọi lần gọi máy chủ. Trang cảng / đội trưởng dùng chung phiên này
-const VE  = (v => ['cang.html', 'doitruong.html'].includes(v) ? v : '')(new URLSearchParams(location.search).get('ve'));  // đăng nhập xong quay về trang này
+const VE  = (v => ['cang.html', 'doitruong.html', 'giaonhan.html'].includes(v) ? v : '')(new URLSearchParams(location.search).get('ve'));  // đăng nhập xong quay về trang này
 const layTk = () => localStorage.getItem('pxlthu_tk') || '';
 const layNv = () => JSON.parse(localStorage.getItem('pxlthu_nv') || 'null');
 const thamTk = () => layTk() ? '&tk=' + encodeURIComponent(layTk()) : '';
@@ -419,7 +419,7 @@ function veNha() {
   if (!nv) { app.innerHTML = '<div class="the">Đang tải…</div>'; return; }
   const vt = nv.vai_tro || [];
   let h = `<div class="the"><h1>Chào ${esc(nv.ten)}</h1><div class="nho">${esc(vt.join(' · '))}</div></div>`;
-  if (vt.includes('Giao nhận')) h += `<a class="nut" href="cang.html">🏗 Lệnh nhanh tại cảng</a>`;
+  if (vt.includes('Giao nhận')) h += `<a class="nut" href="giaonhan.html">📋 Giao nhận: giải phóng tàu / nhận hàng ở bãi</a><a class="nut" href="cang.html">🏗 Lệnh nhanh tại cảng</a>`;
   if (vt.includes('Đội trưởng')) h += `<a class="nut" href="doitruong.html">👷 Lệnh tôi phụ trách (đội trưởng)</a>`;
   if (vt.includes('Lái xe')) {
     const ds = (nha && nha.lenh) || [];

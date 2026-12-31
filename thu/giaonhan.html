@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PXL – Giao nhận</title>
+<style>
+  :root { --xanh:#0a7d32; --cam:#b45309; --do:#b91c1c; --lam:#1d4ed8; --chu:#111; --nen:#f4f4f0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:19px/1.45 system-ui, Roboto, Arial, sans-serif; color:var(--chu); background:var(--nen); }
+  #tt { position:sticky; top:0; z-index:9; padding:12px 96px 12px 16px; min-height:52px; font-weight:700; color:#fff; background:#555; }
+  #logo { position:fixed; top:4px; right:8px; z-index:10; height:44px; padding:2px 6px; background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  main { max-width:600px; margin:auto; padding:12px 12px 60px; }
+  .the { background:#fff; border:2px solid #ddd; border-radius:12px; padding:14px; margin-bottom:12px; }
+  h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:20px; margin:0 0 8px; }
+  .nho { font-size:16px; color:#444; }
+  .loi { color:var(--do); font-weight:700; border-color:var(--do); }
+  .xong { border-color:var(--xanh); }
+  input, select, textarea { width:100%; margin-top:8px; padding:12px; font-size:20px; border:2px solid #888; border-radius:10px; background:#fff; }
+  button { width:100%; min-height:56px; margin-top:10px; font-size:20px; font-weight:700; border:0; border-radius:12px; color:#fff; background:var(--lam); }
+  button.phu { background:#374151; } button.xanh { background:var(--xanh); } button.vien { background:#fff; color:var(--lam); border:2px solid var(--lam); }
+  .kq { width:100%; text-align:left; background:#eef2ff; color:#111; border:2px solid #c7d2fe; font-weight:600; min-height:52px; padding:8px 12px; }
+  .chip { display:inline-block; width:auto; min-height:44px; margin:6px 6px 0 0; padding:6px 12px; font-size:17px; color:#111; background:#e5e7eb; border:2px solid #bbb; }
+  .chip.chon { background:#fde68a; border-color:var(--cam); }
+  .anh { width:68px; height:68px; object-fit:cover; margin:6px 6px 0 0; border-radius:6px; vertical-align:middle; }
+  .kien { border-left:8px solid var(--cam); } .kien.du { border-left-color:var(--xanh); }
+  .hang { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .xoa { width:auto; min-height:40px; margin:0; padding:0 12px; font-size:16px; background:#fee2e2; color:var(--do); }
+  label b { display:block; margin-top:12px; }
+  /* Ô chọn có tìm (4.10): bấm mở → ô tìm + danh sách cuộn; dùng cho kiện, điểm tới, xe, moóc, lái xe, đội trưởng */
+  .o { text-align:left; background:#fff; color:#111; border:2px solid #888; font-weight:600; margin-top:8px; }
+  .o.trong { color:#666; font-weight:400; }
+  .cuon { max-height:52vh; overflow-y:auto; border:2px solid #c7d2fe; border-radius:10px; margin-top:8px; padding:0 6px 6px; background:#f8faff; }
+  .cuon .kq { margin-top:6px; }
+  .cuon .kq.ban { background:#f3f4f6; color:#777; border-color:#ddd; }
+  .cuon .kq.chon { background:#fde68a; border-color:var(--cam); }
+  .nhom { position:sticky; top:0; background:#f8faff; padding:8px 4px 2px; font-size:15px; font-weight:700; color:#374151; }
+  button.do { background:var(--do); } button.bb { background:#6d28d9; } button.to { min-height:72px; font-size:22px; }
+  .o4 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+  .so { border-radius:10px; padding:10px; text-align:center; font-size:15px; background:#eee; } .so b { display:block; font-size:30px; }
+  .so.TREN_TAU { background:#e0e7ff; } .so.DA_DO { background:#fef3c7; } .so.TRONG_KHO { background:#ede9fe; } .so.LEN_XE { background:#dcfce7; }
+  table { width:100%; border-collapse:collapse; font-size:16px; margin-top:6px; } th, td { border-bottom:1px solid #ddd; padding:6px 4px; text-align:right; } th:first-child, td:first-child { text-align:left; }
+  .dong { border-top:1px solid #eee; padding:6px 0; font-size:16px; }
+  .anhb { position:relative; display:inline-block; } .anhb .xoa { position:absolute; top:2px; right:2px; min-height:28px; padding:0 8px; }
+  .hang button { flex:1; }
+</style>
+</head>
+<body>
+<div style="background:#b91c1c;color:#fff;text-align:center;font:700 16px system-ui;padding:6px">BẢN THỬ 4.31 · dữ liệu thử, không phải lệnh thật</div>
+<div id="tt">Đang tải…</div>
+<img id="logo" alt="PXL – Phú Xuân Logistics" src="data:image/png;base64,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">
+<main id="app"></main>
+<input id="f" type="file" accept="image/*" multiple hidden>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbw7DwKeTNHriftGQeEqOM0EqwNx0g9yluuVholXjkcIvndQbNr8efpGL3k5-koNIf063w/exec';
+/* 4.31 – Trang GIAO NHẬN: chọn nơi làm việc (cảng / bãi).
+   Cảng: theo dõi từng tàu – dỡ hàng, bàn giao kho, nhận lại kho, hư hỏng, giải phóng tàu (biên bản giấy chụp ảnh).
+   Bãi: xe đang tới / vừa tới – kiểm hàng và xác nhận đã nhận. Mọi tài khoản có vai trò Giao nhận đều dùng được. */
+const layTk = () => localStorage.getItem('pxlthu_tk') || '';
+const NV = JSON.parse(localStorage.getItem('pxlthu_nv') || 'null');
+const laGN = !!layTk() && !!NV && (NV.vai_tro || []).includes('Giao nhận');
+async function goi(url, opt, giay) {
+  giay = giay || 25;
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const hen = setTimeout(() => { if (ac) ac.abort(); }, giay * 1000);
+  const loi = (kieu, chu) => Object.assign(new Error(kieu), { kieu: kieu, giay: giay, chu: chu || '' });
+  let s;
+  try { const res = await fetch(url, Object.assign({}, opt || {}, ac ? { signal: ac.signal } : {})); s = await res.text(); }
+  catch (e) { throw loi(ac && ac.signal.aborted ? 'cham' : 'song'); }
+  finally { clearTimeout(hen); }
+  try { return JSON.parse(s); }
+  catch (e) { throw loi('may_chu', String(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)); }
+}
+const moTaLoi = e => e.kieu === 'cham' ? 'Máy chủ không trả lời sau ' + e.giay + ' giây – thử lại'
+  : e.kieu === 'may_chu' ? 'Máy chủ báo lỗi: ' + (e.chu || 'không rõ') : navigator.onLine ? 'Không kết nối được máy chủ' : 'Mất sóng';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const maLuot = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const p2 = n => String(n).padStart(2, '0');
+const gioNay = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+
+/* ---------- Hàng đợi gửi (kho riêng của trang giao nhận) ---------- */
+const DB = new Promise((ok, no) => { const r = indexedDB.open('pxlthu_gn', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('q', { keyPath: 'k', autoIncrement: true });
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function kho(mode, fn) { const db = await DB; return new Promise((ok, no) => {
+  const t = db.transaction('q', mode), r = fn(t.objectStore('q')); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); }
+let Q = [];
+async function napQ() { Q = await kho('readonly', s => s.getAll()); }
+async function themQ(x) { await kho('readwrite', s => s.add(x)); await napQ(); }
+async function xoaQ(k) { await kho('readwrite', s => s.delete(k)); await napQ(); }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+function nen(file) { return new Promise((ok, no) => { const img = new Image();
+  img.onload = () => { const s = Math.min(1, 1280 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(img.src);
+    ok(cv.toDataURL('image/jpeg', 0.6).split(',')[1]); };
+  img.onerror = no; img.src = URL.createObjectURL(file); }); }
+
+/* ---------- Trạng thái ---------- */
+const VIEC = {
+  do:         { ten: 'Ghi DỠ HÀNG xuống cảng', nut: '⬇ Ghi dỡ hàng', tu: ['TREN_TAU'], canBB: false, mau: 'xanh' },
+  vao_kho:    { ten: 'BÀN GIAO KHO (cảng giữ hàng)', nut: '🏬 Bàn giao kho', tu: ['TREN_TAU', 'DA_DO'], canBB: true, mau: '' },
+  ra_kho:     { ten: 'NHẬN LẠI HÀNG TỪ KHO', nut: '↩ Nhận lại từ kho', tu: ['TRONG_KHO'], canBB: true, mau: '' },
+  hu_hong:    { ten: 'Ghi HƯ HỎNG', nut: '⚠ Ghi hư hỏng', tu: null, canBB: true, mau: 'do' },
+  giai_phong: { ten: 'GIẢI PHÓNG TÀU XONG', nut: '🚢 Giải phóng tàu xong', tu: null, canBB: true, mau: 'phu' }
+};
+const TT = { TREN_TAU: 'Trên tàu', DA_DO: 'Đã dỡ (bãi cảng)', TRONG_KHO: 'Trong kho', LEN_XE: 'Đã lên xe' };
+const TTL = { GIAO_TX: 'Chưa chạy', DEN_NHAN: 'Đang tới điểm nhận', DA_NHAN: 'Đã nhận hàng', VAN_CHUYEN: 'Đang chạy tới', DA_GIAO: 'Đã giao', VE_TAP_KET: 'Đã giao, về bãi' };
+let data = null, loi = '', canDN = '', dangTai = false;
+let noi = localStorage.getItem('pxlthu_gn_noi') || '', dot = localStorage.getItem('pxlthu_gn_dot') || '';
+let F = null;                                   // form đang mở: { viec, chon:Set, loc, tim, gio, so_bb, ben_giao, ben_nhan, gc, bb:[], anh:[], do_xong }
+let loiGui = [], bao = '';
+const loaiNoi = () => ((data && data.noi) || []).find(x => x.ma === noi) || null;
+
+function trangThai(chu, mau) { const t = document.getElementById('tt'); t.textContent = chu; t.style.background = mau; }
+function capNhatTT() {
+  if (Q.length) trangThai('⏳ Đang gửi (' + Q.length + ')' + (navigator.onLine ? '' : ' – chờ sóng, cứ để máy'), 'var(--cam)');
+  else if (dangTai) trangThai('⏳ Đang tải…', '#555');
+  else if (loi) trangThai(loi, 'var(--do)');
+  else trangThai('✔ Giao nhận' + (data && data.nguoi ? ' – ' + data.nguoi : ''), 'var(--xanh)');
+}
+function hetPhien(lyDo) { localStorage.removeItem('pxlthu_tk'); canDN = lyDo || 'Phiên đăng nhập đã hết. Bạn đăng nhập lại.'; ve(); }
+
+async function tai() {
+  if (!laGN) { canDN = layTk() ? 'Tài khoản của bạn không có vai trò Giao nhận. Hỏi điều độ.' : 'Trang giao nhận: bạn đăng nhập để dùng.'; ve(); return; }
+  dangTai = true; capNhatTT();
+  try {
+    const r = await goi(API + '?gn=1&tk=' + encodeURIComponent(layTk()) + '&noi=' + encodeURIComponent(noi) + '&dot=' + encodeURIComponent(dot));
+    if (r.dang_nhap) { dangTai = false; hetPhien(r.loi); return; }
+    if (!r.ok) { loi = r.loi; } else {
+      loi = ''; data = r; localStorage.setItem('pxlthu_gn_data', JSON.stringify(r));
+      if (noi && !r.noi.some(x => x.ma === noi)) { noi = ''; dot = ''; }
+      if (r.dot && dot && !r.dot.some(x => x.ma === dot)) dot = '';
+      if (r.dot && !dot && r.dot.length === 1) { dot = r.dot[0].ma; localStorage.setItem('pxlthu_gn_dot', dot); dangTai = false; return tai(); }
+    }
+  } catch (e) { loi = moTaLoi(e); if (!data) data = JSON.parse(localStorage.getItem('pxlthu_gn_data') || 'null'); }
+  dangTai = false; veNen();
+}
+function chonNoi(v) { noi = v; dot = ''; F = null; localStorage.setItem('pxlthu_gn_noi', v); localStorage.removeItem('pxlthu_gn_dot'); data && (delete data.dot, delete data.kien, delete data.lenh, delete data.thong_tin); ve(); tai(); }
+function chonDot(v) { dot = v; F = null; localStorage.setItem('pxlthu_gn_dot', v); data && (delete data.kien, delete data.thong_tin); ve(); tai(); }
+
+/* ---------- Vẽ ---------- */
+const veNen = () => F ? capNhatTT() : ve();                  // đang ghi form thì không vẽ lại (giữ chữ, giữ chỗ cuộn)
+function ve() {
+  const app = document.getElementById('app');
+  if (F) luuO();
+  capNhatTT();
+  if (canDN) { app.innerHTML = `<div class="the loi">${esc(canDN)}</div><a href="./?ve=giaonhan.html"><button class="xanh">ĐĂNG NHẬP</button></a><a href="./"><button class="vien">🏠 Về trang chính</button></a>`; return; }
+  let h = '';
+  if (bao) h += `<div class="the xong" style="font-size:22px;font-weight:700">${bao}</div>`;
+  if (loiGui.length) h += `<div class="the loi">Gửi không được – làm lại giúp:<br>${loiGui.map(x => '• ' + esc(x)).join('<br>')}<button class="phu" onclick="loiGui=[];ve()">Đã đọc</button></div>`;
+  if (Q.length) h += `<div class="the" style="border-color:var(--cam)">⏳ Còn ${Q.length} việc chưa gửi xong: ${Q.map(x => esc(x.nhan)).join('; ')}.<br><span class="nho">Mất sóng thì cứ để máy, có sóng sẽ tự gửi. Đừng ghi lại lần nữa.</span></div>`;
+  if (!data) { app.innerHTML = h + `<div class="the">Đang tải…</div>`; return; }
+  const ds = data.noi || [];
+  h += `<div class="the"><b>Nơi làm việc</b><select onchange="chonNoi(this.value)"><option value="">— Chọn cảng hoặc bãi —</option>
+    <optgroup label="Cảng">${ds.filter(x => x.loai === 'cảng').map(x => `<option value="${esc(x.ma)}"${x.ma === noi ? ' selected' : ''}>${esc(x.ten)}</option>`).join('')}</optgroup>
+    <optgroup label="Bãi">${ds.filter(x => x.loai === 'bãi').map(x => `<option value="${esc(x.ma)}"${x.ma === noi ? ' selected' : ''}>${esc(x.ten)}</option>`).join('')}</optgroup></select></div>`;
+  const ln = loaiNoi();
+  if (!ln) { app.innerHTML = h + `<a href="./"><button class="vien">🏠 Về trang chính</button></a>`; return; }
+  h += ln.loai === 'bãi' ? veBai() : F ? veForm() : veCang();
+  app.innerHTML = h + `<a href="./"><button class="vien">🏠 Về trang chính</button></a>`;
+}
+
+function veCang() {
+  let h = '';
+  if (!data.dot) return `<div class="the">Đang tải danh sách tàu…</div>`;
+  if (!data.dot.length) return `<div class="the">Cảng này chưa có tàu (đợt hàng) nào trong hệ thống. Báo điều độ nhập packing list.</div>`;
+  h += `<div class="the"><b>Tàu / đợt hàng</b>${data.dot.map(x => `<button class="chip${x.ma === dot ? ' chon' : ''}" onclick="chonDot('${esc(x.ma)}')">${esc(x.ten_tau || x.ma)}<br><span class="nho">${esc(x.ma)} · ${x.so_kien} kiện</span></button>`).join('')}</div>`;
+  if (!dot || !data.kien) return h + (dot ? `<div class="the">Đang tải kiện…</div>` : '');
+  const t = data.thong_tin, K = data.kien;
+  const dem = tt => K.filter(k => k.tt === tt).length, hu = K.filter(k => k.hu).length;
+  const luu = K.filter(k => k.tt !== 'LEN_XE' && k.luu_ngay).reduce((m, k) => Math.max(m, k.luu_ngay), 0);
+  h += `<div class="the"><h2>${esc(t.ten_tau || t.ma)}</h2><div class="nho">ETA ${esc(t.eta || '–')} · Bắt đầu dỡ ${esc(t.bat_dau_do || '–')} · Dỡ xong ${esc(t.do_xong || '–')}<br>
+    ${t.giai_phong_tau ? '<b style="color:var(--xanh)">✔ Đã giải phóng tàu ' + esc(t.giai_phong_tau) + '</b>' : 'Chưa giải phóng tàu'}</div>
+    <div class="o4">${['TREN_TAU', 'DA_DO', 'TRONG_KHO', 'LEN_XE'].map(s => `<div class="so ${s}"><b>${dem(s)}</b>${TT[s]}</div>`).join('')}</div>
+    <div class="nho">Tổng ${K.length} kiện${hu ? ` · <b style="color:var(--do)">${hu} kiện có biên bản hư hỏng</b>` : ''}${luu ? ` · hàng nằm cảng lâu nhất <b>${luu} ngày</b>` + (t.so_ngay_mien_luu ? (luu > t.so_ngay_mien_luu ? ` <b style="color:var(--do)">(quá ${t.so_ngay_mien_luu} ngày miễn lưu bãi)</b>` : ` (miễn ${t.so_ngay_mien_luu} ngày)`) : '') : ''}</div></div>`;
+  const nh = {};
+  K.forEach(k => { const x = nh[k.loai] = nh[k.loai] || { tong: 0, TREN_TAU: 0, DA_DO: 0, TRONG_KHO: 0, LEN_XE: 0 }; x.tong++; x[k.tt]++; });
+  h += `<div class="the"><b>Theo loại kiện</b><table><tr><th>Loại</th><th>Tổng</th><th>Tàu</th><th>Dỡ</th><th>Kho</th><th>Xe</th></tr>
+    ${Object.keys(nh).sort((a, b) => a.localeCompare(b, 'vi')).map(l => { const x = nh[l]; return `<tr><td>${esc(l)}</td><td>${x.tong}</td><td>${x.TREN_TAU || ''}</td><td>${x.DA_DO || ''}</td><td>${x.TRONG_KHO || ''}</td><td>${x.LEN_XE || ''}</td></tr>`; }).join('')}</table></div>`;
+  h += `<div class="the"><b>Ghi việc ở cảng</b>${Object.keys(VIEC).map(v => `<button class="${VIEC[v].mau}" onclick="moForm('${v}')">${VIEC[v].nut}</button>`).join('')}
+    <a href="cang.html"><button class="vien">🚛 Tạo lệnh xe chở kiện (trang cảng)</button></a></div>`;
+  if ((data.bien_ban || []).length) h += `<div class="the"><b>Biên bản đã ghi</b>${data.bien_ban.map(b => `<div class="dong">${esc(b.thoi_diem)} · <b>${esc(b.loai.replace(/_/g, ' '))}</b>${b.so_kien ? ' · ' + b.so_kien + ' kiện' : ''}${b.so_bb ? ' · số ' + esc(b.so_bb) : ''} · ${esc(b.nguoi)}${b.ghi_chu ? '<br><span class="nho">' + esc(b.ghi_chu) + '</span>' : ''}${b.anh ? ` <a href="${esc(b.anh)}" target="_blank">ảnh</a>` : ''}</div>`).join('')}</div>`;
+  return h;
+}
+
+/* ---------- Form ghi việc ---------- */
+function moForm(v) { bao = ''; F = { viec: v, chon: new Set(), loc: '', tim: '', gio: gioNay(), so_bb: '', ben_giao: '', ben_nhan: '', gc: '', bb: [], anh: [], do_xong: false }; ve(); scrollTo(0, 0); }
+function dongForm() { F = null; ve(); }
+const kienHop = () => { const v = VIEC[F.viec]; return (data.kien || []).filter(k => !v.tu || v.tu.includes(k.tt)); };
+const kienHien = () => { const q = F.tim.trim().toLowerCase(); return kienHop().filter(k => (!F.loc || k.loai === F.loc) && (!q || (k.ma + ' ' + k.serial + ' ' + (k.bo_canh ? 'bộ ' + k.bo_canh : '')).toLowerCase().includes(q))); };
+function luuO() { ['gio', 'so_bb', 'ben_giao', 'ben_nhan', 'gc', 'tim'].forEach(k => { const e = document.getElementById('f_' + k); if (e) F[k] = e.value; }); }
+function datLoc(l) { luuO(); F.loc = F.loc === l ? '' : l; ve(); }
+function timKien() { luuO(); veDS(); }
+function bam(id) { F.chon.has(id) ? F.chon.delete(id) : F.chon.add(id); const e = document.getElementById('k_' + id); if (e) e.classList.toggle('chon'); demChon(); }
+function chonHet(co) { luuO(); kienHien().forEach(k => co ? F.chon.add(k.id) : F.chon.delete(k.id)); ve(); }
+function demChon() { const e = document.getElementById('demchon'); if (e) e.textContent = F.chon.size; const g = document.getElementById('nutgui'); if (g) g.textContent = nhanGui(); }
+const nhanGui = () => F.viec === 'giai_phong' ? '✔ GỬI: GIẢI PHÓNG TÀU XONG' : `✔ GỬI ${VIEC[F.viec].nut.replace(/^\S+\s/, '').toUpperCase()} – ${F.chon.size} KIỆN`;
+function veDS() {
+  const e = document.getElementById('ds'); if (!e) return;
+  const ds = kienHien();
+  e.innerHTML = ds.length ? ds.slice(0, 400).map(k => `<button id="k_${esc(k.id)}" class="kq${F.chon.has(k.id) ? ' chon' : ''}" onclick="bam('${esc(k.id)}')"><b>${esc(k.ma)}</b> · ${esc(k.loai)}${k.bo_canh ? ' · bộ ' + esc(k.bo_canh) : ''}<br><span class="nho">${TT[k.tt]}${k.hu ? ' · ⚠ hư hỏng' : ''}${k.gw ? ' · ' + k.gw + ' t' : ''}</span></button>`).join('') + (ds.length > 400 ? '<div class="nho">… lọc thêm để thấy hết</div>' : '')
+    : `<div class="nho">Không có kiện nào phù hợp.</div>`;
+  const n = document.getElementById('demhien'); if (n) n.textContent = ds.length;
+}
+function veForm() {
+  const v = VIEC[F.viec], gp = F.viec === 'giai_phong';
+  let h = `<div class="the"><div class="hang"><h2>${v.ten}</h2><button class="xoa" onclick="dongForm()">✕ Đóng</button></div>
+    <div class="nho">${esc(data.thong_tin.ten_tau || dot)}</div>
+    <label><b>Thời điểm xảy ra</b><input id="f_gio" type="datetime-local" value="${esc(F.gio)}" max="${gioNay()}"></label><span class="nho">Ghi bù việc hôm trước thì sửa ngày giờ ở đây.</span></div>`;
+  if (gp) {
+    const con = data.kien.filter(k => k.tt === 'TREN_TAU').length;
+    h += `<div class="the${con ? ' loi' : ''}">${con ? `Còn ${con} kiện đang ghi “trên tàu”. Nếu đã dỡ hết thì ghi dỡ hàng cho các kiện đó trước.` : '✔ Đã ghi dỡ hết kiện.'}</div>`;
+  } else {
+    const hop = kienHop(), loai = [...new Set(hop.map(k => k.loai))].sort((a, b) => a.localeCompare(b, 'vi'));
+    h += `<div class="the"><b>Chọn kiện</b> <span class="nho">(đã chọn <b id="demchon">${F.chon.size}</b> · đang hiện <b id="demhien">0</b>)</span>
+      <div>${(LOAI = loai).map((l, i) => `<button class="chip${F.loc === l ? ' chon' : ''}" onclick="datLoc(LOAI[${i}])">${esc(l)} (${hop.filter(k => k.loai === l).length})</button>`).join('')}</div>
+      <input id="f_tim" placeholder="🔍 Tìm mã kiện / serial / bộ cánh" value="${esc(F.tim)}" oninput="timKien()">
+      <div class="hang"><button class="phu" onclick="chonHet(1)">☑ Chọn tất cả đang hiện</button><button class="phu" onclick="chonHet(0)">☐ Bỏ chọn</button></div>
+      <div id="ds" class="cuon"></div></div>`;
+  }
+  const kho = F.viec === 'vao_kho' || F.viec === 'ra_kho';
+  h += `<div class="the"><label><b>Số biên bản ${v.canBB ? '' : '(nếu có)'}</b><input id="f_so_bb" value="${esc(F.so_bb)}"></label>
+    ${kho ? `<label><b>Bên giao</b><input id="f_ben_giao" value="${esc(F.ben_giao)}" placeholder="${F.viec === 'vao_kho' ? 'PXL / Goldwind' : 'Kho cảng PTSC'}"></label>
+    <label><b>Bên nhận</b><input id="f_ben_nhan" value="${esc(F.ben_nhan)}" placeholder="${F.viec === 'vao_kho' ? 'Kho cảng PTSC' : 'PXL'}"></label>` : ''}
+    <label><b>${F.viec === 'hu_hong' ? 'Mô tả hư hỏng (bắt buộc)' : 'Ghi chú'}</b><textarea id="f_gc" rows="3">${esc(F.gc)}</textarea></label>
+    ${F.viec === 'do' ? `<label class="hang" style="justify-content:flex-start"><input type="checkbox" style="width:32px;height:32px" ${F.do_xong ? 'checked' : ''} onchange="F.do_xong=this.checked"> <b>Tàu đã dỡ xong toàn bộ</b></label>` : ''}</div>
+    <div class="the"><b>📄 Ảnh biên bản giấy ${v.canBB ? '<span style="color:var(--do)">(bắt buộc)</span>' : '(nếu có)'}</b><div>${F.bb.map((a, i) => anhNho(a, 'bb', i)).join('')}</div>
+    <button class="bb" onclick="chonAnh('bb')">📄 Chụp / chọn ảnh biên bản</button>
+    <b style="display:block;margin-top:14px">📷 Ảnh hiện trường ${F.viec === 'hu_hong' ? '(nên chụp chỗ hư)' : '(nếu có)'}</b><div>${F.anh.map((a, i) => anhNho(a, 'anh', i)).join('')}</div>
+    <button class="vien" onclick="chonAnh('anh')">📷 Chụp / chọn ảnh</button></div>
+    <button id="nutgui" class="xanh to" onclick="gui()">${nhanGui()}</button><button class="vien" onclick="dongForm()">Huỷ</button>`;
+  setTimeout(veDS, 0);
+  return h;
+}
+const anhNho = (a, loai, i) => `<span class="anhb"><img class="anh" src="data:image/jpeg;base64,${a}"><button class="xoa" onclick="xoaAnh('${loai}',${i})">✕</button></span>`;
+function xoaAnh(l, i) { luuO(); F[l].splice(i, 1); ve(); }
+let choAnh = '', LOAI = [];
+function chonAnh(l) { luuO(); if (F.bb.length + F.anh.length >= 10) { alert('Tối đa 10 ảnh một lần gửi'); return; } choAnh = l; const i = document.getElementById('f'); i.value = ''; i.click(); }
+document.getElementById('f').onchange = async e => {
+  const fs = [...e.target.files].slice(0, 10 - F.bb.length - F.anh.length);
+  for (const file of fs) { try { F[choAnh].push(await nen(file)); } catch (_) { alert('Không đọc được 1 ảnh, chụp lại giúp'); } }
+  ve();
+};
+
+async function gui() {
+  luuO();
+  const v = VIEC[F.viec], gp = F.viec === 'giai_phong';
+  if (!gp && !F.chon.size) { alert('Chưa chọn kiện nào'); return; }
+  if (v.canBB && !F.bb.length) { alert('Cần chụp ảnh biên bản giấy'); return; }
+  if (F.viec === 'hu_hong' && !F.gc.trim()) { alert('Ghi mô tả hư hỏng'); return; }
+  const gio = new Date(F.gio);
+  if (isNaN(gio)) { alert('Thời điểm chưa đúng'); return; }
+  if (gio > new Date(Date.now() + 10 * 60000)) { alert('Thời điểm đang ở tương lai – sửa lại'); return; }
+  const nhan = (gp ? 'Giải phóng tàu' : v.nut.replace(/^\S+\s/, '') + ' ' + F.chon.size + ' kiện') + ' (' + (data.thong_tin.ten_tau || dot) + ')';
+  if (!confirm(nhan + '\nLúc ' + F.gio.replace('T', ' ') + '\nGửi?')) return;
+  await themQ({ nhan: nhan, body: { loai: 'gn', op: maLuot(), viec: F.viec, noi: noi, dot: dot, kien: gp ? [] : [...F.chon], gio_su_kien: gio.toISOString(),
+    so_bb: F.so_bb, ben_giao: F.ben_giao, ben_nhan: F.ben_nhan, ghi_chu: F.gc, do_xong: !!F.do_xong, bb: F.bb, anh: F.anh } });
+  F = null; bao = '⏳ Đã lưu trên máy, đang gửi: ' + esc(nhan); ve(); scrollTo(0, 0); guiQ();
+}
+
+/* ---------- Bãi: xe tới, kiểm hàng, xác nhận đã nhận ---------- */
+function veBai() {
+  if (!data.lenh) return `<div class="the">Đang tải xe tới bãi…</div>`;
+  if (!data.lenh.length) return `<div class="the">Không có xe nào đang tới bãi này (hoặc vừa giao trong 2 ngày).</div><button class="phu" onclick="tai()">↻ Tải lại</button>`;
+  return data.lenh.map(l => {
+    const xong = ['DA_GIAO', 'VE_TAP_KET'].includes(l.trang_thai) || l.gio_giao;
+    return `<div class="the ${xong ? 'xong' : ''}"><h2>${esc(l.ma_lenh)}</h2>
+      <div>Lái xe: <b>${esc(l.lai_xe)}</b> · ${esc(TTL[l.trang_thai] || l.trang_thai)}</div>
+      <div class="nho">${l.so_kien ? l.so_kien + ' kiện: ' + l.kien.map(esc).join(', ') + (l.so_kien > l.kien.length ? '…' : '') : 'Hàng thường'}${l.kh_giao ? ' · KH giao ' + esc(l.kh_giao) : ''}${l.bb_giao ? ' · đã có ' + l.bb_giao + ' ảnh BB giao' : ''}</div>
+      <a href="./?id=${encodeURIComponent(l.id)}&kh=1"><button class="vien">🔍 Kiểm hàng: chụp kiện / biên bản</button></a>
+      ${xong ? `<div style="color:var(--xanh);font-weight:700;margin-top:8px">✔ Đã nhận${l.gio_giao ? ' lúc ' + esc(l.gio_giao) : ''}</div>` : `<button class="xanh" onclick="xacNhan('${esc(l.id)}','${esc(l.ma_lenh)}')">✔ XÁC NHẬN ĐÃ NHẬN HÀNG</button>`}</div>`;
+  }).join('') + `<button class="phu" onclick="tai()">↻ Tải lại</button>`;
+}
+async function xacNhan(id, ma) {
+  if (!confirm('Xác nhận bãi đã nhận đủ hàng của lệnh ' + ma + '?\n(Km giao vẫn do tài xế nhập)')) return;
+  await themQ({ nhan: 'Xác nhận nhận hàng ' + ma, body: { loai: 'xacnhan_nhan', id: id, op: maLuot(), gio: new Date().toISOString() } });
+  bao = '⏳ Đang gửi xác nhận ' + esc(ma); ve(); guiQ();
+}
+
+/* ---------- Gửi hàng đợi ---------- */
+let dangGui = false;
+async function guiQ() {
+  if (dangGui) return; dangGui = true;
+  try {
+    await napQ(); capNhatTT();
+    while (Q.length) {
+      const x = Q[0];
+      let r; try { r = await goi(API, { method: 'POST', body: JSON.stringify(Object.assign({}, x.body, { tk: layTk() })) }, 120); }
+      catch (e) { break; }                                                       // mất sóng / chậm: để đó, lát gửi lại
+      if (r.dang_nhap) { hetPhien(r.loi); break; }
+      if (!r.ok && r.thu_lai) break;
+      await xoaQ(x.k);
+      if (r.ok) bao = '✔ Đã gửi: ' + esc(x.nhan) + (r.so_kien ? ' (' + r.so_kien + ' kiện)' : '');
+      else loiGui.push(x.nhan + ': ' + (r.loi || 'lỗi'));
+      if (navigator.vibrate) navigator.vibrate(r.ok ? 200 : [100, 80, 100]);
+    }
+  } finally { dangGui = false; }
+  veNen();
+  if (Q.length) setTimeout(guiQ, 20000); else tai();
+}
+addEventListener('online', guiQ);
+napQ().then(() => { data = JSON.parse(localStorage.getItem('pxlthu_gn_data') || 'null'); ve(); tai(); if (Q.length) guiQ(); });
+</script>
+</body>
+</html>
