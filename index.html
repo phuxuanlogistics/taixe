@@ -24,6 +24,10 @@
   textarea { font-size:20px; }
   button { width:100%; min-height:60px; margin-top:10px; font-size:22px; font-weight:700; border:0; border-radius:12px; color:#fff; background:var(--lam); }
   button.phu { background:#374151; }
+  button.boqua { background:#c2410c; min-height:72px; font-size:24px; }   /* 4.30: nút bỏ qua to, dễ thấy */
+  .o button.odo { background:#1d4ed8; }                                    /* 4.30: ảnh odo = xanh dương 🔢 */
+  button.bb { background:#6d28d9; }                                        /* 4.30: biên bản giấy = tím 📄 */
+  .bbkhu { border:3px solid #6d28d9; }
   button.xanh { background:var(--xanh); }
   .chip { display:inline-block; width:auto; min-height:48px; margin:6px 6px 0 0; padding:8px 14px; font-size:18px; font-weight:600; color:#111; background:#e5e7eb; border:2px solid #bbb; }
   .chip.chon { background:#fde68a; border-color:var(--cam); }
@@ -50,23 +54,24 @@
 </style>
 </head>
 <body>
+<div style="background:#b91c1c;color:#fff;text-align:center;font:700 16px system-ui;padding:6px">BẢN THỬ 4.30 · dữ liệu thử, không phải lệnh thật</div>
 <div id="tt">Đang tải…</div>
 <img id="logo" alt="PXL – Phú Xuân Logistics" src="data:image/png;base64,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">
 <main id="app"></main>
 <input id="f" type="file" accept="image/*" capture="environment" hidden>
 <input id="fg" type="file" accept="image/*" hidden>  <!-- biên bản, hoá đơn, vé; ảnh Timemark: chọn từ thư viện -->
 <script>
-const API = 'https://script.google.com/macros/s/AKfycbxcZsyg5705dew0XQGE-pjvEgNkhj_X8UAuJCkn6jvnoYwk-H6vJeKlxzp350luD9U/exec';
+const API = 'https://script.google.com/macros/s/AKfycbw7DwKeTNHriftGQeEqOM0EqwNx0g9yluuVholXjkcIvndQbNr8efpGL3k5-koNIf063w/exec';
 const ID  = new URLSearchParams(location.search).get('id') || '';
 const KH  = new URLSearchParams(location.search).get('kh') === '1';   // link kiểm hàng: chỉ chụp biên bản + ảnh kiện
-const KT  = 'pxl_trip_' + ID;                         // thông tin chuyến lưu sẵn để mở khi mất sóng
+const KT  = 'pxlthu_trip_' + ID;                         // thông tin chuyến lưu sẵn để mở khi mất sóng
 // Đăng nhập (4.9): phiên lưu trên máy, gắn vào mọi lần gọi máy chủ. Trang cảng / đội trưởng dùng chung phiên này
 const VE  = (v => ['cang.html', 'doitruong.html'].includes(v) ? v : '')(new URLSearchParams(location.search).get('ve'));  // đăng nhập xong quay về trang này
-const layTk = () => localStorage.getItem('pxl_tk') || '';
-const layNv = () => JSON.parse(localStorage.getItem('pxl_nv') || 'null');
+const layTk = () => localStorage.getItem('pxlthu_tk') || '';
+const layNv = () => JSON.parse(localStorage.getItem('pxlthu_nv') || 'null');
 const thamTk = () => layTk() ? '&tk=' + encodeURIComponent(layTk()) : '';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let canDN = !ID && !layTk(), loiDN = '', dangDN = false, nha = JSON.parse(localStorage.getItem('pxl_nha') || 'null');
+let canDN = !ID && !layTk(), loiDN = '', dangDN = false, nha = JSON.parse(localStorage.getItem('pxlthu_nha') || 'null');
 let dangTaiNha = false, ttNha = null, loiTai = null;     // trạng thái tải trang chủ / lỗi mạng lần tải lệnh gần nhất
 // Gọi máy chủ có giới hạn chờ (4.9.1): không bao giờ treo; lỗi có e.kieu = 'cham' (quá giờ) | 'song' (không kết nối) | 'may_chu' (trả về trang lỗi)
 async function goi(url, opt, giay) {
@@ -87,12 +92,18 @@ const moTaLoi = e => e.kieu === 'cham' ? 'Máy chủ không trả lời sau ' + 
   : e.kieu === 'may_chu' ? 'Máy chủ báo lỗi: ' + (e.chu || 'không rõ') + ' – chụp màn hình gửi điều độ'
   : navigator.onLine ? 'Không kết nối được máy chủ – thử lại' : 'Mất sóng';
 
-const TEN_DAU = ['① Odo trước khi đổ', '② Odo sau khi đổ', '③ Trụ bơm hiện số 00', '④ Trụ bơm số lít đã bơm', '⑤ Xe thấy rõ biển số', '⑥ Hoá đơn (nếu đổ ngoài)'];
+const TEN_DAU = ['Odo trước khi đổ', 'Odo sau khi đổ', 'Trụ bơm hiện số 00', 'Trụ bơm số lít đã bơm', 'Xe thấy rõ biển số', 'Hoá đơn (nếu đổ ngoài)'];
+const THU_TU_DAU = [0, 2, 3, 4, 1, 5];                   // 4.30: thứ tự chụp theo lúc đổ thật; số ô (k) và tên file trên máy chủ giữ nguyên
+const SO_TRON = ['①', '②', '③', '④', '⑤', '⑥'];
+const soDauHien = k => THU_TU_DAU.indexOf(k) + 1;     // ô k hiện là ảnh số mấy trên trang
 let trip = JSON.parse(localStorage.getItem(KT) || 'null');
 let Q = [];                                           // hàng đợi chờ gửi (đọc từ IndexedDB)
 let anhOdo = null, lyDo = [], gc = '';
 let hangNhan = [];                                       // hàng thường: ảnh hàng trên xe ở điểm nhận
 let bb = { NHAN: [], GIAO: [] }, dau = [null, null, null, null, null, null], lit = '', veAnh = [], phi = '';
+let khac = { NHAN: [], GIAO: [] }, khacMo = { NHAN: false, GIAO: false };          // 4.30: ảnh khác (không phải biên bản)
+let pck = { mo: false, vnd: '', kip: '', gc: '', anh: [] };                       // 4.30: phí qua cửa khẩu
+let loiLenh = '', khongQuyen = false;                                             // 4.30: mở lệnh bị từ chối
 let sc = moiSC(), scMo = false, bs = {};                 // sự cố: form báo mới, bổ sung theo id
 function moiSC() { return { loai: '', muc: '', kien: '', mo_ta: '', anh: [], bb: [], so_bb: '' }; }
 const SC_LOAI = ['Hư hỏng hàng', 'Thiếu hàng', 'Hỏng xe', 'Tai nạn', 'Tắc/cấm đường', 'Khác'];
@@ -100,11 +111,11 @@ const laHang = l => l === 'Hư hỏng hàng' || l === 'Thiếu hàng';
 let chuaKien = {}, dauXem = null;                       // ảnh kiện chưa gửi: khoá 'NHAN|id' → { ma, anh, tt, gc }
 let ldMo = false;                                      // mở khung lý do trễ
 let loiGui = '', daGuiLuc = null, kmCuoi = 0, dangGui = false, choAnh = null;
-localStorage.removeItem('pxl_q');                     // hàng đợi bản cũ (không có ảnh) – bỏ
+localStorage.removeItem('pxlthu_q');                     // hàng đợi bản cũ (không có ảnh) – bỏ
 
 /* ---------- Hàng đợi trong IndexedDB (giữ được nhiều ảnh khi mất sóng) ---------- */
 const DB = new Promise((ok, loi) => {
-  const r = indexedDB.open('pxl', 1);
+  const r = indexedDB.open('pxlthu', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('q', { keyPath: 'k', autoIncrement: true });
   r.onsuccess = () => ok(r.result);
   r.onerror = () => loi(r.error);
@@ -146,19 +157,19 @@ function duDau(d) {
   if (!trip.theo_kien) return soBB(d) > 0;
   return (trip.kien || []).length > 0 && soBB(d) > 0 && !thieuKien(d).length;
 }
-// Odo trước, bằng chứng sau: mốc Điểm giao (2) cần đủ đầu nhận, mốc Về tập kết (3) cần đủ đầu giao
+// Odo trước, bằng chứng sau. 4.30: KHÔNG chặn nữa – thiếu biên bản / ảnh kiện thì chỉ hiện dòng nhắc vàng, vẫn lưu được odo
 function thieuMoc(i) {
   if (i !== 2 && i !== 3) return '';
   const d = i === 2 ? 'NHAN' : 'GIAO', buoc = i === 2 ? 'bước ② Điểm nhận' : 'bước ③ Điểm giao';
-  if (trip.theo_kien && !(trip.kien || []).length) return 'Lệnh chưa có kiện hàng, bác gọi điều độ';
+  if (trip.theo_kien && !(trip.kien || []).length) return 'Lệnh chưa có kiện hàng – bác báo điều độ';
   if (duDau(d)) return '';
-  if (!trip.theo_kien) return d === 'NHAN' ? 'Bác gửi biên bản nhận và ảnh hàng trên xe ở ' + buoc + ' trước'
-                                           : 'Bác gửi biên bản giao ở ' + buoc + ' trước khi hoàn thành chuyến';
+  if (!trip.theo_kien) return d === 'NHAN' ? 'Chưa gửi biên bản nhận và ảnh hàng ở ' + buoc + ' – nhớ gửi bổ sung'
+                                           : 'Chưa gửi biên bản giao ở ' + buoc + ' – nhớ gửi bổ sung';
   const t = [];
   if (!soBB(d)) t.push('biên bản ' + CHU[d]);
   const k = thieuKien(d);
   if (k.length) t.push('ảnh ' + k.length + ' kiện');
-  return 'Chưa đủ ' + t.join(' và ') + ' ở ' + buoc;
+  return 'Chưa đủ ' + t.join(' và ') + ' ở ' + buoc + ' – nhớ gửi bổ sung';
 }
 
 // Nén ảnh: rộng tối đa o.rong (mặc định 1024px), JPEG 0.6–0.7; o.dau: các dòng chữ in trong dải đen thêm bên dưới ảnh
@@ -285,7 +296,13 @@ async function taiChuyen(lang) {
     loiTai = null;
     const r = await goi(API + '?id=' + encodeURIComponent(ID) + thamTk());
     if (r.dang_nhap) { hetPhien(r.loi); return; }
-    if (!r.ok) { if (!lang) trangThai(r.loi, 'var(--do)'); return; }
+    if (!r.ok) {                                       // 4.30: báo rõ trên trang, có nút về trang chính / đổi tài khoản
+      if (lang) return;
+      loiLenh = r.loi; khongQuyen = !!r.khong_quyen;
+      if (khongQuyen || /không tìm thấy/i.test(r.loi)) { trip = null; localStorage.removeItem(KT); }
+      trangThai(r.loi, 'var(--do)'); ve(); return;
+    }
+    loiLenh = ''; khongQuyen = false;
     if (lang) {                                        // tự làm mới: chuyến không đổi thì thôi; đang gõ thì chỉ vẽ lại khi chuyến bị huỷ
       if (JSON.stringify(r) === JSON.stringify(trip)) return;
       const go = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
@@ -301,7 +318,7 @@ async function taiChuyen(lang) {
 
 /* ---------- Đăng nhập và trang chủ ---------- */
 function hetPhien(lyDo) {
-  localStorage.removeItem('pxl_tk');
+  localStorage.removeItem('pxlthu_tk');
   canDN = true; loiDN = lyDo || 'Bạn cần đăng nhập.';
   trangThai('Cần đăng nhập', 'var(--do)'); ve();
 }
@@ -309,7 +326,7 @@ function oDangNhap() {
   const cho = Q.length ? `<div class="nho" style="color:var(--cam)">Còn ${Q.length} dữ liệu đã lưu trên máy, đăng nhập xong sẽ gửi tiếp.</div>` : '';
   return `<div class="the"><h1>Đăng nhập</h1>
     <div class="nho">Số điện thoại và mật khẩu do điều độ cấp.</div>${cho}
-    <label><b>Số điện thoại</b><input id="sdt" type="tel" inputmode="tel" autocomplete="username" value="${esc(localStorage.getItem('pxl_sdt') || '')}"></label>
+    <label><b>Số điện thoại</b><input id="sdt" type="tel" inputmode="tel" autocomplete="username" value="${esc(localStorage.getItem('pxlthu_sdt') || '')}"></label>
     <label><b>Mật khẩu</b><div class="mk"><input id="mk" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')dangNhap()">
       <button type="button" onclick="const o=document.getElementById('mk');o.type=o.type==='password'?'text':'password'">👁</button></div></label>
     ${loiDN ? `<div class="loi" id="loiDN" style="margin-top:10px">${esc(loiDN)}</div>` : ''}
@@ -337,7 +354,7 @@ async function dangNhap() {
     if (m) m.value = /khoá|khóa/i.test(r.loi) ? '' : mk;   // gõ nhầm 1 ký tự thì sửa tiếp, không phải gõ lại hết; bị khoá thì xoá
     return;
   }
-  localStorage.setItem('pxl_tk', r.tk); localStorage.setItem('pxl_nv', JSON.stringify(r.nv)); localStorage.setItem('pxl_sdt', sdt);
+  localStorage.setItem('pxlthu_tk', r.tk); localStorage.setItem('pxlthu_nv', JSON.stringify(r.nv)); localStorage.setItem('pxlthu_sdt', sdt);
   if (VE) { location.replace(VE); return; }
   canDN = false; loiDN = '';
   if (!ID && r.nha && r.nha.ok) { nhanNha(r.nha); ve(); capNhatTT(); }   // máy chủ 4.17 gửi luôn danh sách lệnh: đỡ một lần gọi
@@ -346,13 +363,13 @@ async function dangNhap() {
 }
 function dangXuat() {
   if (Q.length && !confirm('Còn ' + Q.length + ' dữ liệu chưa gửi. Đăng xuất thì dữ liệu vẫn giữ trên máy và gửi khi đăng nhập lại. Đăng xuất?')) return;
-  ['pxl_tk', 'pxl_nv', 'pxl_nha', 'pxl_dt_tk', 'pxl_dt_thay_tk', 'pxl_cang_data'].forEach(k => localStorage.removeItem(k));
+  ['pxlthu_tk', 'pxlthu_nv', 'pxlthu_nha', 'pxlthu_dt_tk', 'pxlthu_dt_thay_tk', 'pxlthu_cang_data'].forEach(k => localStorage.removeItem(k));
   nha = null; canDN = true; loiDN = ''; ve(); trangThai('Đã đăng xuất', '#555');
 }
 function nhanNha(r, t0) {
   const t = new Date();
   r.luc = p2(t.getHours()) + ':' + p2(t.getMinutes());
-  nha = r; localStorage.setItem('pxl_nha', JSON.stringify(r)); localStorage.setItem('pxl_nv', JSON.stringify(r.nv));
+  nha = r; localStorage.setItem('pxlthu_nha', JSON.stringify(r)); localStorage.setItem('pxlthu_nv', JSON.stringify(r.nv));
   ttNha = { chu: '✔ Cập nhật lúc ' + r.luc + (t0 ? ' (' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' giây)' : ''), mau: 'var(--xanh)' };
 }
 async function taiNha() {
@@ -410,7 +427,14 @@ function ve() {
     return;
   }
   if (!ID) { veNha(); return; }
-  if (!trip) { app.innerHTML = '<div class="the">Chưa tải được chuyến. Bác mở lại khi có sóng.</div>'; return; }
+  if (!trip || loiLenh) {                              // 4.30: lệnh bị từ chối / không có → luôn có đường về trang chính, đổi tài khoản
+    app.innerHTML = loiLenh ? `<div class="the loi">${esc(loiLenh)}</div>
+        ${khongQuyen ? `<div class="the nho">Đang đăng nhập: <b>${esc((layNv() || {}).ten || '')}</b>. Nếu máy này của người khác, bấm "Đăng nhập tài khoản khác".</div>` : ''}
+        <a class="nut" href="./">🏠 Về trang chính</a>
+        ${layTk() ? '<button class="phu" onclick="doiTaiKhoan()">Đăng nhập tài khoản khác</button>' : ''}`
+      : `<div class="the">Chưa tải được chuyến. Bác mở lại khi có sóng.</div>${layTk() ? '<a class="nut vien" href="./">🏠 Về trang chính</a>' : ''}`;
+    return;
+  }
   if (trip.huy) {
     app.innerHTML = `<div class="the loi" style="color:inherit"><h1>${trip.ma_lenh}</h1>
       <h2>🚫 Chuyến đã huỷ</h2>${trip.ly_do_huy ? `<div>Lý do: <b>${trip.ly_do_huy}</b></div>` : ''}
@@ -422,15 +446,20 @@ function ve() {
 
   const choKm = cuaToi('km');
   const moc = trip.moc.map((m, i) => {
-    const p = choKm.find(x => x.moc === i);
+    const p = choKm.find(x => x.moc === i) || (i === 1 ? choKm.find(x => x.moc === 0 && x.noi_chuyen) : null);   // 4.30: nối chuyến ghi luôn Điểm nhận
     return p ? { ...m, km: p.km, gio: gioNgan(p.gio), cho: true } : m;
   });
-  const daCo = moc.filter(coKm), tiep = moc.findIndex(m => !coKm(m));
+  // 4.30: xe đang ở sẵn điểm nhận → bỏ qua bước Xuất phát, chỉ nhập odo 1 lần ở Điểm nhận (máy chủ ghi cho cả 2 mốc)
+  const boQua = !coKm(moc[0]) && localStorage.getItem('pxlthu_boqua_' + ID) === '1';
+  const daCo = moc.filter(coKm), tiep = moc.findIndex((m, i) => !coKm(m) && !(i === 0 && boQua));
   kmCuoi = daCo.length ? Number(daCo[daCo.length - 1].km) : 0;
   const coBBGN = soBB('GIAO');
   const lyDoDaCo = (trip.ly_do_da_co || []).concat(...choKm.map(x => x.ly_do || []));
 
-  let h = (layTk() ? '<a class="nut vien" href="./">← Danh sách lệnh</a><div style="height:10px"></div>' : '') + `<div class="the"><h1>${trip.ma_lenh}</h1>
+  const khoaTT = { NGHIEM_THU: 'Chuyến đã nghiệm thu: km, mốc không sửa được nữa. Vẫn gửi bổ sung được đổ dầu, vé, biên bản, phí cửa khẩu, ảnh khác.',
+    QUYET_TOAN: 'Chuyến đã quyết toán, không gửi thêm được. Cần sửa gì bác gọi điều độ.', DONG: 'Chuyến đã đóng, không gửi thêm được. Cần sửa gì bác gọi điều độ.' }[trip.trang_thai];
+  let h = (layTk() ? '<a class="nut vien" href="./">🏠 Về trang chính (danh sách lệnh)</a><div style="height:10px"></div>' : '')
+    + (khoaTT ? `<div class="the" style="background:#eff6ff;border-color:var(--lam)">🔒 ${khoaTT}</div>` : '') + `<div class="the"><h1>${trip.ma_lenh}</h1>
     <div><b>${trip.loai_hang}</b> – ${trip.khoi_luong}</div>
     <div class="nho">${trip.xe.join('<br>')}</div>
     <div class="nho">Lái xe: ${trip.lai_xe}</div></div>
@@ -458,29 +487,43 @@ function ve() {
     const d = i === 1 ? 'NHAN' : i === 2 ? 'GIAO' : '', noi = i === 1 ? trip.diem_nhan : i === 2 ? trip.diem_giao : '';
     const tieuDe = `<b>${SO_B[i]} ${m.ten}</b>${noi ? `<br><span class="nho">${noi}</span>` : ''}`;
     const xong = coKm(m), dangLam = i === tiep;
+    if (i === 0 && boQua) {
+      h += `<div class="the xong"><b>${SO_B[0]} ${m.ten} – ⏭ Bỏ qua</b><div class="nho">Xe đã ở điểm nhận</div>
+        <button class="phu" style="min-height:44px;font-size:16px;background:#9ca3af" onclick="boQuaXP(false)">↩ Không bỏ qua</button></div>`;
+      return;
+    }
     if (!d && !xong && !dangLam) { h += `<div class="the mo">${SO_B[i]} ${m.ten} – chưa tới</div>`; return; }
-    const lop = m.cho ? 'cho' : dangLam || (d && xong && !duDau(d)) ? 'buoc' : xong ? 'xong' : '';
+    const lop = m.cho ? 'cho' : dangLam ? 'buoc' : xong ? 'xong' : '';   // 4.30: biên bản tách xuống khu riêng
     let odo = '';
     if (xong) odo = '';
     else if (dangLam) {
-      const chan = thieuMoc(i);
-      odo = chan ? `<div class="loi" style="margin-top:8px">🔒 ${chan}</div>` : `
+      const nhac = thieuMoc(i);                          // 4.30: chỉ nhắc, không khoá
+      odo = (i === 0 ? `<button class="boqua" onclick="boQuaXP(true)">📍 XE ĐANG Ở ĐIỂM NHẬN<br>BỎ QUA BƯỚC NÀY</button>` : '')
+        + (i === 3 && coKm(moc[2]) ? `<button class="boqua" onclick="noiChuyenVe(${Number(moc[2].km)})">⏭ KHÔNG VỀ BÃI<br>CHẠY TIẾP LỆNH KHÁC</button>` : '')
+        + (nhac ? `<div style="margin-top:8px;padding:8px;background:#fef3c7;border:2px solid #f59e0b;border-radius:8px" onclick="xuongBB('${i === 3 ? 'GIAO' : 'NHAN'}')">⚠ ${nhac} <b>⬇</b></div>` : '') + `
         <label for="km" style="display:block;margin-top:8px"><b>Số odo</b></label>
         <input id="km" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${kmCuoi ? 'Lớn hơn ' + so(kmCuoi) : 'Số trên đồng hồ'}">
-        <div class="o"><button class="${anhOdo ? 'co' : 'phu'}" onclick="chup(b => anhOdo = b, 0, &#39;Số odo đọc rõ chưa bác?&#39;)">${anhOdo ? CH() + ' lại odo' : CH() + ' odo'}</button>${anhOdo ? hinh(anhOdo) : ''}</div>
+        <div class="o"><button class="${anhOdo ? 'co' : 'odo'}" onclick="chup(b => anhOdo = b, 0, &#39;Số odo đọc rõ chưa bác?&#39;)">🔢 ${anhOdo ? 'Chọn lại ảnh ODO' : 'Ảnh ĐỒNG HỒ ODO'}</button>${anhOdo ? hinh(anhOdo) : ''}</div>
         ${i > 0 ? veLyDo(lyDoDaCo) : ''}
-        <button onclick="luuKm(${i})">${NUT[i]}</button>`;
+        <button onclick="luuKm(${i}${i === 1 && boQua ? ', true' : ''})">${NUT[i]}</button>`;
     } else odo = `<div class="nho" style="margin-top:6px">Odo: chưa tới bước này</div>`;
     h += `<div class="the ${lop}"><div class="moc"><span>${tieuDe}</span>${xong ? `<b style="text-align:right">${m.cho ? '⏳' : '✔'} ${so(m.km)} km<br><span class="nho">${m.gio}${m.cho ? ' – chờ sóng' : ''}</span></b>` : ''}</div>
-      ${odo}${d ? veDauBuoc(d) : ''}</div>`;
+      ${odo}${d && xong && !duDau(d) ? nutXuongBB(d) : ''}</div>`;
   });
+  // 4.30: khu BIÊN BẢN GIẤY riêng – ô nhận chỉ hiện sau mốc Điểm nhận, ô giao chỉ hiện sau mốc Điểm giao
+  const coNhan = coKm(moc[1]), coGiao = coKm(moc[2]);
+  h += `<h2 style="margin:24px 4px 8px">📄 ${trip.theo_kien ? 'Kiểm hàng & biên bản' : 'Biên bản giấy (có chữ ký)'}</h2>`;
+  if (!coNhan) h += `<div class="the mo">Lưu mốc ② Điểm nhận xong thì ô biên bản nhận hiện ở đây.</div>`;
+  if (coNhan) h += `<div class="the bbkhu" id="bb_NHAN"><b style="font-size:22px">📥 Biên bản NHẬN hàng</b><div class="nho">${esc(trip.diem_nhan)}</div>${veDauBuoc('NHAN')}</div>`;
+  if (coGiao) h += `<div class="the bbkhu" id="bb_GIAO"><b style="font-size:22px">📤 Biên bản GIAO hàng</b><div class="nho">${esc(trip.diem_giao)}</div>${veDauBuoc('GIAO')}</div>`;
+  else if (coNhan) h += `<div class="the mo">Lưu mốc ③ Điểm giao xong thì ô biên bản giao hiện ở đây.</div>`;
   if (tiep < 0) h += `<div class="the xong"><b>✔ Chuyến đã hoàn thành. Cảm ơn bác!</b></div>`;
   if (daCo.length >= 2) h += `<div class="the">Đã chạy: <b>${so(kmCuoi - Number(daCo[0].km))} km</b></div>`;
   if (loiGui) h += `<div class="the loi">${loiGui}</div>`;
 
   h += `<h2 style="margin:24px 4px 8px">Trên đường</h2>`;
   // Cửa khẩu: bật / tắt suốt chuyến (sau xuất phát, trước về tập kết), có hàng hay chạy rỗng
-  if (daCo.length >= 1 && tiep >= 0) {
+  if (tiep >= 0) {                                      // 4.30: cửa khẩu mở từ đầu chuyến (có thể chờ cửa khẩu trước điểm nhận)
     const q = cuaToi('ck'), cuoi = q[q.length - 1];
     const dangCho = cuoi ? cuoi.trang === 'TOI' : !!(trip.ck && trip.ck.dang_cho);
     const tenCk = ma => ((trip.ds_ck || []).find(c => c.ma === ma) || {}).ten || ma;
@@ -490,16 +533,17 @@ function ve() {
         <div>${noi || ''}${tu ? ' – từ ' + tu : ''}${cuoi ? ' (chờ sóng để gửi)' : ''}</div>
         <button class="xanh" onclick="baoCK('QUA')">✅ ĐÃ QUA CỬA KHẨU</button></div>`;
     else h += `<div class="the"><h2>🛃 Cửa khẩu</h2><div class="nho">Tới cửa khẩu phải làm thủ tục thì bấm, qua xong bấm lại.</div>
-        <select id="ck">${(trip.ds_ck || []).map(c => `<option value="${c.ma}" ${c.ma === (ckChon || trip.ck_mac_dinh) ? 'selected' : ''}>${c.ten}</option>`).join('')}</select>
+        <select id="ck" style="width:100%;margin-top:8px;padding:12px;font-size:20px;border:2px solid #888;border-radius:10px"><option value="">— Chọn cửa khẩu —</option>${(trip.ds_ck || []).map(c => `<option value="${esc(c.ma)}" ${c.ma === ckChon ? 'selected' : ''}>${esc(c.ten)}</option>`).join('')}</select>
         <button class="phu" onclick="baoCK('TOI')">🛃 TỚI CỬA KHẨU – BẮT ĐẦU CHỜ</button></div>`;
   }
+  h += vePhiCK();                                       // 4.30: phí qua cửa khẩu (nếu có): mở từ đầu, gửi được cả sau khi xong chuyến
 
   // Đổ dầu
   const soDau = (trip.so_lan_dau || 0) + cuaToi('dau').length;
   h += `<div class="the"><h2>⛽ Đổ dầu</h2>
     ${soDau ? `<div class="nho">Đã gửi ${soDau} lần</div>` : ''}
-    ${TEN_DAU.map((t, k) => `<div class="o"><button class="${dau[k] ? 'co' : 'phu'}" onclick="chup(b => dau[${k}] = b, ${k === 5 ? 1 : 0}, '${[0, 1].includes(k) ? 'Số odo đọc rõ chưa bác?' : k === 3 ? 'Số lít trên trụ bơm đọc rõ chưa bác?' : ''}')">${dau[k] ? '✔ ' : '📷 '}${t}</button>${dau[k] ? hinh(dau[k]) : ''}</div>`).join('')}
-    <input id="lit" inputmode="decimal" autocomplete="off" placeholder="Số lít đã bơm (xem ảnh ④)" value="${lit}" oninput="lit=this.value">
+    ${THU_TU_DAU.map((k, j) => `<div class="o"><button class="${dau[k] ? 'co' : 'phu'}" onclick="chup(b => dau[${k}] = b, ${k === 5 ? 1 : 0}, '${[0, 1].includes(k) ? 'Số odo đọc rõ chưa bác?' : k === 3 ? 'Số lít trên trụ bơm đọc rõ chưa bác?' : ''}')">${dau[k] ? '✔ ' : '📷 '}${SO_TRON[j]} ${TEN_DAU[k]}</button>${dau[k] ? hinh(dau[k]) : ''}</div>`).join('')}
+    <input id="lit" inputmode="decimal" autocomplete="off" placeholder="Số lít đã bơm (xem ảnh ${SO_TRON[soDauHien(3) - 1]})" value="${lit}" oninput="lit=this.value">
     <button class="xanh" onclick="guiDau()">GỬI ẢNH ĐỔ DẦU</button></div>`;
 
   // Vé cầu đường
@@ -520,18 +564,57 @@ function ve() {
 function veDauBuoc(d) {
   const cho = cuaToi('bbgn').some(x => (x.dau || 'GIAO') === d) || cuaToi('kien').some(x => x.dau === d);
   const tt = duDau(d) ? `<div class="nho" style="margin-top:8px;color:var(--xanh)"><b>✔ ${trip.theo_kien ? 'Đã kiểm hàng, biên bản' : 'Biên bản'} ${CHU[d]} đã gửi${cho ? ' (đang chờ sóng)' : ''}</b>${trip.theo_kien ? '' : ' · gửi thêm trang nếu cần'}</div>` : '';
-  if (trip.theo_kien) return tt + `<div style="margin-top:10px">${veKiemHang(d, true)}</div>`;
-  if (d === 'NHAN') return tt + `<div class="khoi"><b>📄 Biên bản / phiếu xuất của nơi nhận</b>
+  if (trip.theo_kien) return tt + `<div style="margin-top:10px">${veKiemHang(d, true)}</div>` + veAnhKhac(d);
+  if (d === 'NHAN') return tt + `<div class="khoi"><b>📄 Biên bản / phiếu xuất của nơi nhận</b>${huongDanBB('NHAN')}
     <div>${bb.NHAN.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.NHAN.push(b), 1)">📷 Chụp / chọn ${bb.NHAN.length ? 'thêm trang' : 'biên bản'} (${bb.NHAN.length})</button>
+    <button class="bb" onclick="chup(b => bb.NHAN.push(b), 1)">📄 Chụp / chọn ${bb.NHAN.length ? 'thêm trang' : 'TỜ BIÊN BẢN'} (${bb.NHAN.length})</button>
     <div style="margin-top:10px"><b>📦 Ảnh hàng đã xếp lên xe</b> <span class="nho">(rõ hàng, chằng buộc)</span></div>
     <div>${hangNhan.map(hinh).join('')}</div>
     <button class="phu" onclick="chup(b => hangNhan.push(b))">${CH()} ${hangNhan.length ? 'thêm ảnh' : 'ảnh hàng'} (${hangNhan.length})</button>
-    <button class="xanh" onclick="guiNhan()">GỬI BIÊN BẢN NHẬN</button></div>`;
-  return tt + `<div class="khoi"><b>📄 Biên bản giao (có chữ ký nơi nhận)</b>
+    <button class="xanh" onclick="guiNhan()">GỬI BIÊN BẢN NHẬN</button></div>` + veAnhKhac('NHAN');
+  return tt + `<div class="khoi"><b>📄 Biên bản giao (có chữ ký nơi nhận)</b>${huongDanBB('GIAO')}
     <div>${bb.GIAO.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.GIAO.push(b), 1)">📷 Chụp / chọn ${bb.GIAO.length ? 'thêm trang' : 'biên bản'} (${bb.GIAO.length})</button>
-    <button class="xanh" onclick="guiBBGN('GIAO')">GỬI BIÊN BẢN GIAO</button></div>`;
+    <button class="bb" onclick="chup(b => bb.GIAO.push(b), 1)">📄 Chụp / chọn ${bb.GIAO.length ? 'thêm trang' : 'TỜ BIÊN BẢN'} (${bb.GIAO.length})</button>
+    <button class="xanh" onclick="guiBBGN('GIAO')">GỬI BIÊN BẢN GIAO</button></div>` + veAnhKhac('GIAO');
+}
+/* 4.30: trong thẻ mốc chỉ còn 1 dòng nhắc; bấm vào thì cuộn xuống đúng ô biên bản */
+function nutXuongBB(d) {
+  return `<button class="bb" style="min-height:52px;font-size:19px" onclick="xuongBB('${d}')">⚠ Chưa gửi biên bản ${CHU[d]} – bấm để xuống gửi ⬇</button>`;
+}
+function xuongBB(d) { const e = document.getElementById('bb_' + d); if (e) window.scrollTo({ top: e.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' }); }
+/* 4.30: ô biên bản chỉ nhận TỜ BIÊN BẢN GIẤY; ảnh mẫu + nhắc odo; ảnh khác có ô riêng */
+const MAU_BB = `<svg viewBox="0 0 80 100" width="64" height="80" style="flex:none;background:#fff;border:1px solid #bbb;border-radius:4px" aria-label="ảnh mẫu tờ biên bản">
+  <rect x="6" y="6" width="68" height="88" fill="#fafafa" stroke="#999"/><rect x="18" y="11" width="44" height="5" fill="#333"/>
+  ${[22, 28, 34, 40, 46, 52, 58].map(y => `<rect x="12" y="${y}" width="${y % 12 ? 56 : 44}" height="2.5" fill="#9ca3af"/>`).join('')}
+  <path d="M14 78 q6 -8 10 0 t10 -2" stroke="#1d4ed8" stroke-width="2" fill="none"/><path d="M48 78 q5 -9 9 -1 t11 -3" stroke="#1d4ed8" stroke-width="2" fill="none"/>
+  <circle cx="60" cy="74" r="8" fill="none" stroke="#dc2626" stroke-width="1.5"/></svg>`;
+function huongDanBB(d) {
+  return `<div style="display:flex;gap:10px;align-items:center;margin-top:6px">${MAU_BB}<div class="nho">Chụp <b>tờ biên bản giấy</b> ${d === 'GIAO' ? 'có <b>chữ ký, dấu nơi nhận hàng</b>' : 'hoặc phiếu xuất kho của nơi giao cho mình'}, thấy rõ cả tờ.
+    <br>Ảnh <b>odo</b> chụp ở ô "Số odo" phía trên. Ảnh hàng, xe, chỗ giao → ô <b>Ảnh khác</b> bên dưới.</div></div>`;
+}
+function veAnhKhac(d) {
+  if (!khacMo[d] && !khac[d].length) return `<button class="phu" style="min-height:48px;font-size:18px;background:#6b7280" onclick="khacMo.${d}=true;ve()">🖼 Ảnh khác (không phải biên bản)</button>`;
+  return `<div class="khoi"><b>🖼 Ảnh khác ở điểm ${CHU[d]}</b> <span class="nho">(hàng, xe, chỗ ${CHU[d]}… – không bắt buộc)</span>
+    <div>${khac[d].map(hinh).join('')}</div>
+    <button class="phu" onclick="chup(b => khac.${d}.push(b), 1)">📷 Chụp / chọn ảnh (${khac[d].length})</button>
+    ${khac[d].length ? `<button class="xanh" onclick="guiKhac('${d}')">GỬI ẢNH KHÁC</button>` : ''}
+    <button class="phu" style="min-height:44px;font-size:16px;background:#9ca3af" onclick="khac.${d}=[];khacMo.${d}=false;ve()">Đóng</button></div>`;
+}
+/* 4.30: phí qua cửa khẩu – ô nhỏ, bấm mới mở */
+function vePhiCK() {
+  const p = trip.phi_ck || { vnd: 0, kip: 0, lan: 0 }, cho = cuaToi('phi_ck');
+  const daGui = [p.vnd ? so(p.vnd) + ' đ' : '', p.kip ? so(p.kip) + ' kíp' : ''].filter(Boolean).join(' + ');
+  let h = `<div class="the"><h2>💵 Phí qua cửa khẩu <span class="nho">(nếu có)</span></h2>
+    ${daGui ? `<div class="nho">Đã gửi: <b>${daGui}</b></div>` : ''}${cho.length ? `<div class="nho" style="color:var(--cam)">⏳ ${cho.length} lượt đang chờ sóng</div>` : ''}`;
+  if (!pck.mo) return h + `<button class="phu" onclick="pck.mo=true;ve()">💵 Có tốn phí ở cửa khẩu? Bấm để nhập</button></div>`;
+  return h + `<div class="nho">Phí thủ tục, kiểm dịch… mà bác tự trả ở cửa khẩu. Nhập tiền Việt, tiền Lào hoặc cả hai.</div>
+    <input inputmode="numeric" autocomplete="off" placeholder="Tiền Việt (đồng)" value="${esc(pck.vnd)}" oninput="pck.vnd=this.value">
+    <input inputmode="numeric" autocomplete="off" placeholder="Tiền Lào (kíp)" value="${esc(pck.kip)}" oninput="pck.kip=this.value">
+    <input autocomplete="off" placeholder="Ghi chú (vd: phí kiểm dịch bên Lào)" value="${esc(pck.gc)}" oninput="pck.gc=this.value" style="font-size:20px">
+    <div>${pck.anh.map(hinh).join('')}</div>
+    <button class="phu" onclick="chup(b => pck.anh.push(b), 1)">📷 Ảnh biên lai – không bắt buộc (${pck.anh.length})</button>
+    <button class="xanh" onclick="guiPhiCK()">GỬI PHÍ CỬA KHẨU</button>
+    <button class="phu" style="min-height:44px;font-size:16px;background:#9ca3af" onclick="pck={ mo: false, vnd: '', kip: '', gc: '', anh: [] };ve()">Huỷ</button></div>`;
 }
 function veLyDo(daCo) {
   if (!ldMo) return `<button class="phu" style="min-height:48px;font-size:18px" onclick="ldMo=true;ve()">Bị trễ? Chọn lý do (không bắt buộc)${lyDo.length ? ' · đã chọn ' + lyDo.length : ''}</button>`;
@@ -608,10 +691,10 @@ function veKiemHang(d, trong) {
     <div style="margin-top:8px"><b>${d === 'NHAN' ? trip.diem_nhan : trip.diem_giao}</b></div>
     <div class="nho">Mỗi kiện: <b>1 ảnh đọc rõ mã kiện / số khung</b> + ảnh toàn cảnh. Hàng dài: chụp thêm dọc thân và các góc.</div>
     <div class="nho">Đủ ảnh: <b>${du}/${ds.length} kiện</b> · Biên bản: <b>${soBB(d) ? '✔' : 'chưa có'}</b></div></div>`;
-  h += `<div class="the ${soBB(d) ? 'xong' : 'cho'}"><b>📄 Biên bản ${CHU[d]} hàng</b>
-    <div class="nho">${soBB(d) ? '✔ Đã có ' + soBB(d) + ' lần gửi' + (choBB ? ' (đang chờ sóng)' : '') : 'Chưa có – bắt buộc'}</div>
+  h += `<div class="the ${soBB(d) ? 'xong' : 'cho'}"><b>📄 Biên bản ${CHU[d]} hàng</b>${huongDanBB(d)}
+    <div class="nho">${soBB(d) ? '✔ Đã có ' + soBB(d) + ' lần gửi' + (choBB ? ' (đang chờ sóng)' : '') : 'Chưa có – cần gửi (gửi sau cũng được)'}</div>
     <div>${bb[d].map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.${d}.push(b), 1)">📷 Chụp / chọn ${bb[d].length ? 'thêm trang' : 'biên bản'} (${bb[d].length})</button>
+    <button class="bb" onclick="chup(b => bb.${d}.push(b), 1)">📄 Chụp / chọn ${bb[d].length ? 'thêm trang' : 'TỜ BIÊN BẢN'} (${bb[d].length})</button>
     ${bb[d].length ? `<button class="xanh" onclick="guiBBGN('${d}')">GỬI BIÊN BẢN</button>` : ''}</div>`;
   if (!ds.length) h += `<div class="the loi">Lệnh chưa có kiện hàng. Bác gọi điều độ thêm kiện vào lệnh.</div>`;
   ds.forEach(k => {
@@ -672,16 +755,75 @@ async function baoCK(trang) {
   await datVao(d);
 }
 
-async function luuKm(i) {
+async function luuKm(i, noi) {
+  if (noi) i = 0;                                        // 4.30: bỏ qua Xuất phát → gửi mốc 0 kèm noi_chuyen, máy chủ ghi luôn Điểm nhận
   const km = chiSo((document.getElementById('km') || {}).value || '');
   if (!(km > 0)) { alert('Bác nhập số km trên đồng hồ'); return; }
   if (kmCuoi && km < kmCuoi) { alert('Số km phải lớn hơn ' + so(kmCuoi)); return; }
   if (!anhOdo) { alert('Bác chụp ảnh đồng hồ km trước khi lưu'); return; }
-  if (thieuMoc(i)) { alert(thieuMoc(i)); return; }
-  if (!confirm('Lưu ' + so(km) + ' km cho mốc "' + trip.moc[i].ten + '"?')) return;
+  const nhac = thieuMoc(i);                              // 4.30: chỉ nhắc trong câu hỏi, không chặn
+  const hoi = noi ? 'Lưu ' + so(km) + ' km ở điểm nhận?'
+                  : 'Lưu ' + so(km) + ' km cho mốc "' + trip.moc[i].ten + '"?';
+  if (!confirm(hoi + (nhac ? '\n\nLưu ý: ' + nhac + '.' : ''))) return;
   document.getElementById('km').value = '';
-  const ok = await datVao({ loai: 'km', moc: i, km: km, anh: anhOdo, ly_do: lyDo, ghi_chu_tai_xe: gc });
-  if (ok) { anhOdo = null; lyDo = []; gc = ''; ldMo = false; ve(); }
+  const ok = await datVao({ loai: 'km', moc: i, km: km, anh: anhOdo, ly_do: lyDo, ghi_chu_tai_xe: gc, ...(noi ? { noi_chuyen: true } : {}) });
+  if (ok) {
+    anhOdo = null; lyDo = []; gc = ''; ldMo = false; if (noi) localStorage.removeItem('pxlthu_boqua_' + ID); ve();
+    if (i === 3) baoLon('ĐÃ HOÀN THÀNH CHUYẾN', 'Chuyến ' + trip.ma_lenh + ': về tập kết ' + so(km) + ' km.', 3);   // 4.30
+  }
+}
+function boQuaXP(co) {                                   // 4.30: một chạm, chưa gửi gì; bỏ qua nhầm thì bấm "Không bỏ qua"
+  if (co) localStorage.setItem('pxlthu_boqua_' + ID, '1'); else localStorage.removeItem('pxlthu_boqua_' + ID);
+  ve(); const k = document.getElementById('km'); if (k) k.scrollIntoView({ block: 'center' });
+}
+// 4.30: giao xong chạy tiếp lệnh khác, không về bãi → mốc Về tập kết lấy km điểm giao, không cần ảnh odo
+async function noiChuyenVe(kmGiao) {
+  const nhac = thieuMoc(3);
+  if (!confirm('Không về bãi, chạy tiếp lệnh khác?' + (nhac ? '\n\nLưu ý: ' + nhac + '.' : ''))) return;
+  if (await datVao({ loai: 'km', moc: 3, km: kmGiao, noi_chuyen: true, ly_do: lyDo, ghi_chu_tai_xe: gc })) {
+    lyDo = []; gc = ''; ldMo = false; ve();
+    baoLon('ĐÃ GHI: KHÔNG VỀ BÃI', 'Chuyến ' + trip.ma_lenh + ' kết thúc tại điểm giao (' + so(kmGiao) + ' km).<br>Bác mở lệnh tiếp theo.', 3);
+  }
+}
+/* 4.30: bảng báo to giữa màn hình sau khi kết thúc chuyến – dấu ✔ lớn, rung máy, theo dõi đến khi gửi được về điều độ */
+function baoLon(tieu, noi, moc) {
+  let o = document.getElementById('baolon');
+  if (!o) { o = document.createElement('div'); o.id = 'baolon'; document.body.appendChild(o); }
+  o.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML = `<div style="background:#fff;border:6px solid var(--xanh);border-radius:18px;padding:22px 18px;max-width:440px;width:100%;text-align:center">
+    <div style="font-size:84px;line-height:1;color:var(--xanh);font-weight:900">✔</div>
+    <div style="font-size:28px;font-weight:900;margin:10px 0;color:var(--xanh)">${tieu}</div>
+    <div style="font-size:21px;line-height:1.4">${noi}</div>
+    <div id="baolon_tt" style="font-size:20px;font-weight:700;margin-top:14px;color:var(--cam)">⏳ Đang gửi về điều độ…</div>
+    <button class="xanh" style="min-height:68px;font-size:24px" onclick="document.getElementById('baolon').remove()">OK</button>
+    ${layTk() ? '<a class="nut" style="display:block;margin-top:10px;font-size:20px" href="./">🏠 Về danh sách lệnh</a>' : ''}</div>`;
+  try { navigator.vibrate && navigator.vibrate([250, 120, 250]); } catch (_) {}
+  const t0 = Date.now();
+  const kiem = () => {
+    const el = document.getElementById('baolon_tt');
+    if (!el) return;
+    if (!cuaToi('km').some(x => x.moc === moc)) { el.style.color = 'var(--xanh)'; el.innerHTML = '✔ Điều độ đã nhận'; return; }
+    if (Date.now() - t0 > 20000) { el.innerHTML = '📶 Máy đã lưu. Có sóng sẽ tự gửi,<br>bác không cần bấm lại.'; return; }
+    setTimeout(kiem, 1000);
+  };
+  setTimeout(kiem, 800);
+}
+async function guiKhac(d) {
+  if (!khac[d].length) { alert('Bác chụp hoặc chọn ảnh'); return; }
+  if (!confirm('Gửi ' + khac[d].length + ' ảnh khác ở điểm ' + CHU[d] + '?')) return;
+  if (await datVao({ loai: 'khac', dau: d, anh: khac[d] })) { khac[d] = []; khacMo[d] = false; ve(); }
+}
+async function guiPhiCK() {
+  const vnd = chiSo(pck.vnd), kip = chiSo(pck.kip);
+  if (!(vnd > 0) && !(kip > 0)) { alert('Bác nhập số tiền (đồng hoặc kíp)'); return; }
+  const chu = [vnd ? so(vnd) + ' đồng' : '', kip ? so(kip) + ' kíp' : ''].filter(Boolean).join(' + ');
+  if (!confirm('Gửi phí cửa khẩu ' + chu + (pck.anh.length ? ', ' + pck.anh.length + ' ảnh' : '') + '?')) return;
+  if (await datVao({ loai: 'phi_ck', vnd: vnd || 0, kip: kip || 0, ghi_chu: pck.gc.trim(), anh: pck.anh, cua_khau: (trip.ck && trip.ck.ma) || ckChon || '' }))
+    { pck = { mo: false, vnd: '', kip: '', gc: '', anh: [] }; ve(); }
+}
+function doiTaiKhoan() {                                 // 4.30: đăng xuất, đăng nhập người khác rồi mở lại đúng lệnh này
+  ['pxlthu_tk', 'pxlthu_nv', 'pxlthu_nha'].forEach(k => localStorage.removeItem(k));
+  nha = null; loiLenh = ''; khongQuyen = false; canDN = true; loiDN = ''; ve(); trangThai('Đăng nhập tài khoản khác', '#555');
 }
 
 async function guiBBGN(d) {
@@ -698,10 +840,13 @@ async function guiNhan() {
 }
 
 async function guiDau() {
-  const thieu = [0, 1, 2, 3, 4].filter(k => !dau[k]);
-  if (thieu.length) { alert('Bác chụp đủ ảnh ' + thieu.map(k => k + 1).join(', ')); return; }
+  const thieu = [0, 1, 2, 3, 4].filter(k => !dau[k]).map(soDauHien).sort();
+  if (thieu.length) { alert('Bác chụp đủ ảnh ' + thieu.join(', ')); return; }
   const l = Number(String(lit).replace(',', '.').replace(/[^\d.]/g, ''));
   if (!(l > 0)) { alert('Bác nhập số lít đã bơm'); return; }
+  // 4.30: đã gửi cùng số lít rồi → hỏi lại cho chắc (không chặn: có xe đổ 2 lần cùng số lít)
+  const cung = (trip.dau_gan || []).concat(cuaToi('dau').map(x => ({ gio: gioNgan(x.gio), lit: x.lit }))).filter(x => Math.abs(Number(x.lit) - l) <= 0.5);
+  if (cung.length && !confirm('Bác đã gửi ' + so(l) + ' lít lúc ' + cung[cung.length - 1].gio + ' rồi.\nĐây là LẦN ĐỔ KHÁC (không phải gửi lại) đúng không?')) return;
   if (!confirm('Gửi ảnh đổ dầu, ' + so(l) + ' lít?')) return;
   if (await datVao({ loai: 'dau', anh: dau, lit: l })) { dau = [null, null, null, null, null, null]; lit = ''; ve(); }
 }
@@ -735,7 +880,7 @@ async function gui() {
       catch (e) { break; }
       if (!r.ok && r.thu_lai) break;
       if (!r.ok && r.dang_nhap) { hetPhien(r.loi); break; }   // giữ nguyên hàng đợi, đăng nhập lại rồi gửi tiếp
-      if (!r.ok && x.id === ID) loiGui = 'Không gửi được (' + ({ km: 'mốc ' + (x.moc + 1), bbgn: 'biên bản', dau: 'đổ dầu', ve: 'vé', kien: 'ảnh kiện', suco: 'báo sự cố', suco_bs: 'bổ sung sự cố' }[x.loai]) + '): ' + r.loi + '. Bác làm lại hoặc gọi điều độ.';
+      if (!r.ok && x.id === ID) loiGui = 'Không gửi được (' + ({ km: 'mốc ' + (x.moc + 1), bbgn: 'biên bản', dau: 'đổ dầu', ve: 'vé', kien: 'ảnh kiện', suco: 'báo sự cố', suco_bs: 'bổ sung sự cố', phi_ck: 'phí cửa khẩu', khac: 'ảnh khác', ck: 'cửa khẩu' }[x.loai] || x.loai) + '): ' + r.loi + '. Bác làm lại hoặc gọi điều độ.';
       if (r.ok) daGuiLuc = new Date();
       daGuiGi = true;
       await xoaQ(x.k);
