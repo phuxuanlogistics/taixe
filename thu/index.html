@@ -24,6 +24,7 @@
   textarea { font-size:20px; }
   button { width:100%; min-height:60px; margin-top:10px; font-size:22px; font-weight:700; border:0; border-radius:12px; color:#fff; background:var(--lam); }
   button.phu { background:#374151; }
+  button.boqua { background:#c2410c; min-height:72px; font-size:24px; }   /* 4.30: nút bỏ qua to, dễ thấy */
   button.xanh { background:var(--xanh); }
   .chip { display:inline-block; width:auto; min-height:48px; margin:6px 6px 0 0; padding:8px 14px; font-size:18px; font-weight:600; color:#111; background:#e5e7eb; border:2px solid #bbb; }
   .chip.chon { background:#fde68a; border-color:var(--cam); }
@@ -445,7 +446,9 @@ function ve() {
     const p = choKm.find(x => x.moc === i) || (i === 1 ? choKm.find(x => x.moc === 0 && x.noi_chuyen) : null);   // 4.30: nối chuyến ghi luôn Điểm nhận
     return p ? { ...m, km: p.km, gio: gioNgan(p.gio), cho: true } : m;
   });
-  const daCo = moc.filter(coKm), tiep = moc.findIndex(m => !coKm(m));
+  // 4.30: xe đang ở sẵn điểm nhận → bỏ qua bước Xuất phát, chỉ nhập odo 1 lần ở Điểm nhận (máy chủ ghi cho cả 2 mốc)
+  const boQua = !coKm(moc[0]) && localStorage.getItem('pxlthu_boqua_' + ID) === '1';
+  const daCo = moc.filter(coKm), tiep = moc.findIndex((m, i) => !coKm(m) && !(i === 0 && boQua));
   kmCuoi = daCo.length ? Number(daCo[daCo.length - 1].km) : 0;
   const coBBGN = soBB('GIAO');
   const lyDoDaCo = (trip.ly_do_da_co || []).concat(...choKm.map(x => x.ly_do || []));
@@ -481,22 +484,25 @@ function ve() {
     const d = i === 1 ? 'NHAN' : i === 2 ? 'GIAO' : '', noi = i === 1 ? trip.diem_nhan : i === 2 ? trip.diem_giao : '';
     const tieuDe = `<b>${SO_B[i]} ${m.ten}</b>${noi ? `<br><span class="nho">${noi}</span>` : ''}`;
     const xong = coKm(m), dangLam = i === tiep;
+    if (i === 0 && boQua) {
+      h += `<div class="the xong"><b>${SO_B[0]} ${m.ten} – ⏭ Bỏ qua</b><div class="nho">Xe đã ở điểm nhận</div>
+        <button class="phu" style="min-height:44px;font-size:16px;background:#9ca3af" onclick="boQuaXP(false)">↩ Không bỏ qua</button></div>`;
+      return;
+    }
     if (!d && !xong && !dangLam) { h += `<div class="the mo">${SO_B[i]} ${m.ten} – chưa tới</div>`; return; }
     const lop = m.cho ? 'cho' : dangLam || (d && xong && !duDau(d)) ? 'buoc' : xong ? 'xong' : '';
     let odo = '';
     if (xong) odo = '';
     else if (dangLam) {
       const nhac = thieuMoc(i);                          // 4.30: chỉ nhắc, không khoá
-      odo = (nhac ? `<div style="margin-top:8px;padding:8px;background:#fef3c7;border:2px solid #f59e0b;border-radius:8px">⚠ ${nhac}</div>` : '') + `
+      odo = (i === 0 ? `<button class="boqua" onclick="boQuaXP(true)">📍 XE ĐANG Ở ĐIỂM NHẬN<br>BỎ QUA BƯỚC NÀY</button>` : '')
+        + (i === 3 && coKm(moc[2]) ? `<button class="boqua" onclick="noiChuyenVe(${Number(moc[2].km)})">⏭ KHÔNG VỀ BÃI<br>CHẠY TIẾP LỆNH KHÁC</button>` : '')
+        + (nhac ? `<div style="margin-top:8px;padding:8px;background:#fef3c7;border:2px solid #f59e0b;border-radius:8px">⚠ ${nhac}</div>` : '') + `
         <label for="km" style="display:block;margin-top:8px"><b>Số odo</b></label>
         <input id="km" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${kmCuoi ? 'Lớn hơn ' + so(kmCuoi) : 'Số trên đồng hồ'}">
         <div class="o"><button class="${anhOdo ? 'co' : 'phu'}" onclick="chup(b => anhOdo = b, 0, &#39;Số odo đọc rõ chưa bác?&#39;)">${anhOdo ? CH() + ' lại odo' : CH() + ' odo'}</button>${anhOdo ? hinh(anhOdo) : ''}</div>
         ${i > 0 ? veLyDo(lyDoDaCo) : ''}
-        <button onclick="luuKm(${i})">${NUT[i]}</button>
-        ${i === 0 ? `<div class="khoi"><div class="nho">Xe đang ở sẵn điểm nhận (vừa giao xong lệnh trước)? Nhập odo + ảnh ở trên rồi bấm nút này: lưu 1 lần cho cả <b>Xuất phát</b> và <b>Điểm nhận</b>.</div>
-          <button class="phu" onclick="luuKm(0, true)">📍 TÔI ĐANG Ở ĐIỂM NHẬN (NỐI CHUYẾN)</button></div>` : ''}
-        ${i === 3 && coKm(moc[2]) ? `<div class="khoi"><div class="nho">Giao xong chạy luôn lệnh khác, không về bãi? Bấm nút này, không cần odo: lấy số km lúc giao (<b>${so(moc[2].km)}</b>).</div>
-          <button class="phu" onclick="noiChuyenVe(${Number(moc[2].km)})">↪ CHẠY TIẾP LỆNH KHÁC, KHÔNG VỀ BÃI</button></div>` : ''}`;
+        <button onclick="luuKm(${i}${i === 1 && boQua ? ', true' : ''})">${NUT[i]}</button>`;
     } else odo = `<div class="nho" style="margin-top:6px">Odo: chưa tới bước này</div>`;
     h += `<div class="the ${lop}"><div class="moc"><span>${tieuDe}</span>${xong ? `<b style="text-align:right">${m.cho ? '⏳' : '✔'} ${so(m.km)} km<br><span class="nho">${m.gio}${m.cho ? ' – chờ sóng' : ''}</span></b>` : ''}</div>
       ${odo}${d ? veDauBuoc(d) : ''}</div>`;
@@ -735,23 +741,57 @@ async function baoCK(trang) {
 }
 
 async function luuKm(i, noi) {
+  if (noi) i = 0;                                        // 4.30: bỏ qua Xuất phát → gửi mốc 0 kèm noi_chuyen, máy chủ ghi luôn Điểm nhận
   const km = chiSo((document.getElementById('km') || {}).value || '');
   if (!(km > 0)) { alert('Bác nhập số km trên đồng hồ'); return; }
   if (kmCuoi && km < kmCuoi) { alert('Số km phải lớn hơn ' + so(kmCuoi)); return; }
   if (!anhOdo) { alert('Bác chụp ảnh đồng hồ km trước khi lưu'); return; }
   const nhac = thieuMoc(i);                              // 4.30: chỉ nhắc trong câu hỏi, không chặn
-  const hoi = noi ? 'Xe đang ở điểm nhận: lưu ' + so(km) + ' km cho cả "Xuất phát" và "Điểm nhận"?'
+  const hoi = noi ? 'Lưu ' + so(km) + ' km ở điểm nhận?'
                   : 'Lưu ' + so(km) + ' km cho mốc "' + trip.moc[i].ten + '"?';
   if (!confirm(hoi + (nhac ? '\n\nLưu ý: ' + nhac + '.' : ''))) return;
   document.getElementById('km').value = '';
   const ok = await datVao({ loai: 'km', moc: i, km: km, anh: anhOdo, ly_do: lyDo, ghi_chu_tai_xe: gc, ...(noi ? { noi_chuyen: true } : {}) });
-  if (ok) { anhOdo = null; lyDo = []; gc = ''; ldMo = false; ve(); }
+  if (ok) {
+    anhOdo = null; lyDo = []; gc = ''; ldMo = false; if (noi) localStorage.removeItem('pxlthu_boqua_' + ID); ve();
+    if (i === 3) baoLon('ĐÃ HOÀN THÀNH CHUYẾN', 'Chuyến ' + trip.ma_lenh + ': về tập kết ' + so(km) + ' km.', 3);   // 4.30
+  }
+}
+function boQuaXP(co) {                                   // 4.30: một chạm, chưa gửi gì; bỏ qua nhầm thì bấm "Không bỏ qua"
+  if (co) localStorage.setItem('pxlthu_boqua_' + ID, '1'); else localStorage.removeItem('pxlthu_boqua_' + ID);
+  ve(); const k = document.getElementById('km'); if (k) k.scrollIntoView({ block: 'center' });
 }
 // 4.30: giao xong chạy tiếp lệnh khác, không về bãi → mốc Về tập kết lấy km điểm giao, không cần ảnh odo
 async function noiChuyenVe(kmGiao) {
   const nhac = thieuMoc(3);
-  if (!confirm('Kết thúc chuyến tại điểm giao (' + so(kmGiao) + ' km), không về bãi, chạy tiếp lệnh khác?' + (nhac ? '\n\nLưu ý: ' + nhac + '.' : ''))) return;
-  if (await datVao({ loai: 'km', moc: 3, km: kmGiao, noi_chuyen: true, ly_do: lyDo, ghi_chu_tai_xe: gc })) { lyDo = []; gc = ''; ldMo = false; ve(); }
+  if (!confirm('Không về bãi, chạy tiếp lệnh khác?' + (nhac ? '\n\nLưu ý: ' + nhac + '.' : ''))) return;
+  if (await datVao({ loai: 'km', moc: 3, km: kmGiao, noi_chuyen: true, ly_do: lyDo, ghi_chu_tai_xe: gc })) {
+    lyDo = []; gc = ''; ldMo = false; ve();
+    baoLon('ĐÃ GHI: KHÔNG VỀ BÃI', 'Chuyến ' + trip.ma_lenh + ' kết thúc tại điểm giao (' + so(kmGiao) + ' km).<br>Bác mở lệnh tiếp theo.', 3);
+  }
+}
+/* 4.30: bảng báo to giữa màn hình sau khi kết thúc chuyến – dấu ✔ lớn, rung máy, theo dõi đến khi gửi được về điều độ */
+function baoLon(tieu, noi, moc) {
+  let o = document.getElementById('baolon');
+  if (!o) { o = document.createElement('div'); o.id = 'baolon'; document.body.appendChild(o); }
+  o.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML = `<div style="background:#fff;border:6px solid var(--xanh);border-radius:18px;padding:22px 18px;max-width:440px;width:100%;text-align:center">
+    <div style="font-size:84px;line-height:1;color:var(--xanh);font-weight:900">✔</div>
+    <div style="font-size:28px;font-weight:900;margin:10px 0;color:var(--xanh)">${tieu}</div>
+    <div style="font-size:21px;line-height:1.4">${noi}</div>
+    <div id="baolon_tt" style="font-size:20px;font-weight:700;margin-top:14px;color:var(--cam)">⏳ Đang gửi về điều độ…</div>
+    <button class="xanh" style="min-height:68px;font-size:24px" onclick="document.getElementById('baolon').remove()">OK</button>
+    ${layTk() ? '<a class="nut" style="display:block;margin-top:10px;font-size:20px" href="./">🏠 Về danh sách lệnh</a>' : ''}</div>`;
+  try { navigator.vibrate && navigator.vibrate([250, 120, 250]); } catch (_) {}
+  const t0 = Date.now();
+  const kiem = () => {
+    const el = document.getElementById('baolon_tt');
+    if (!el) return;
+    if (!cuaToi('km').some(x => x.moc === moc)) { el.style.color = 'var(--xanh)'; el.innerHTML = '✔ Điều độ đã nhận'; return; }
+    if (Date.now() - t0 > 20000) { el.innerHTML = '📶 Máy đã lưu. Có sóng sẽ tự gửi,<br>bác không cần bấm lại.'; return; }
+    setTimeout(kiem, 1000);
+  };
+  setTimeout(kiem, 800);
 }
 async function guiKhac(d) {
   if (!khac[d].length) { alert('Bác chụp hoặc chọn ảnh'); return; }
