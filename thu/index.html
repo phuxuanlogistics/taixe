@@ -25,6 +25,9 @@
   button { width:100%; min-height:60px; margin-top:10px; font-size:22px; font-weight:700; border:0; border-radius:12px; color:#fff; background:var(--lam); }
   button.phu { background:#374151; }
   button.boqua { background:#c2410c; min-height:72px; font-size:24px; }   /* 4.30: nút bỏ qua to, dễ thấy */
+  .o button.odo { background:#1d4ed8; }                                    /* 4.30: ảnh odo = xanh dương 🔢 */
+  button.bb { background:#6d28d9; }                                        /* 4.30: biên bản giấy = tím 📄 */
+  .bbkhu { border:3px solid #6d28d9; }
   button.xanh { background:var(--xanh); }
   .chip { display:inline-block; width:auto; min-height:48px; margin:6px 6px 0 0; padding:8px 14px; font-size:18px; font-weight:600; color:#111; background:#e5e7eb; border:2px solid #bbb; }
   .chip.chon { background:#fde68a; border-color:var(--cam); }
@@ -490,30 +493,37 @@ function ve() {
       return;
     }
     if (!d && !xong && !dangLam) { h += `<div class="the mo">${SO_B[i]} ${m.ten} – chưa tới</div>`; return; }
-    const lop = m.cho ? 'cho' : dangLam || (d && xong && !duDau(d)) ? 'buoc' : xong ? 'xong' : '';
+    const lop = m.cho ? 'cho' : dangLam ? 'buoc' : xong ? 'xong' : '';   // 4.30: biên bản tách xuống khu riêng
     let odo = '';
     if (xong) odo = '';
     else if (dangLam) {
       const nhac = thieuMoc(i);                          // 4.30: chỉ nhắc, không khoá
       odo = (i === 0 ? `<button class="boqua" onclick="boQuaXP(true)">📍 XE ĐANG Ở ĐIỂM NHẬN<br>BỎ QUA BƯỚC NÀY</button>` : '')
         + (i === 3 && coKm(moc[2]) ? `<button class="boqua" onclick="noiChuyenVe(${Number(moc[2].km)})">⏭ KHÔNG VỀ BÃI<br>CHẠY TIẾP LỆNH KHÁC</button>` : '')
-        + (nhac ? `<div style="margin-top:8px;padding:8px;background:#fef3c7;border:2px solid #f59e0b;border-radius:8px">⚠ ${nhac}</div>` : '') + `
+        + (nhac ? `<div style="margin-top:8px;padding:8px;background:#fef3c7;border:2px solid #f59e0b;border-radius:8px" onclick="xuongBB('${i === 3 ? 'GIAO' : 'NHAN'}')">⚠ ${nhac} <b>⬇</b></div>` : '') + `
         <label for="km" style="display:block;margin-top:8px"><b>Số odo</b></label>
         <input id="km" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="${kmCuoi ? 'Lớn hơn ' + so(kmCuoi) : 'Số trên đồng hồ'}">
-        <div class="o"><button class="${anhOdo ? 'co' : 'phu'}" onclick="chup(b => anhOdo = b, 0, &#39;Số odo đọc rõ chưa bác?&#39;)">${anhOdo ? CH() + ' lại odo' : CH() + ' odo'}</button>${anhOdo ? hinh(anhOdo) : ''}</div>
+        <div class="o"><button class="${anhOdo ? 'co' : 'odo'}" onclick="chup(b => anhOdo = b, 0, &#39;Số odo đọc rõ chưa bác?&#39;)">🔢 ${anhOdo ? 'Chọn lại ảnh ODO' : 'Ảnh ĐỒNG HỒ ODO'}</button>${anhOdo ? hinh(anhOdo) : ''}</div>
         ${i > 0 ? veLyDo(lyDoDaCo) : ''}
         <button onclick="luuKm(${i}${i === 1 && boQua ? ', true' : ''})">${NUT[i]}</button>`;
     } else odo = `<div class="nho" style="margin-top:6px">Odo: chưa tới bước này</div>`;
     h += `<div class="the ${lop}"><div class="moc"><span>${tieuDe}</span>${xong ? `<b style="text-align:right">${m.cho ? '⏳' : '✔'} ${so(m.km)} km<br><span class="nho">${m.gio}${m.cho ? ' – chờ sóng' : ''}</span></b>` : ''}</div>
-      ${odo}${d ? veDauBuoc(d) : ''}</div>`;
+      ${odo}${d && xong && !duDau(d) ? nutXuongBB(d) : ''}</div>`;
   });
+  // 4.30: khu BIÊN BẢN GIẤY riêng – ô nhận chỉ hiện sau mốc Điểm nhận, ô giao chỉ hiện sau mốc Điểm giao
+  const coNhan = coKm(moc[1]), coGiao = coKm(moc[2]);
+  h += `<h2 style="margin:24px 4px 8px">📄 ${trip.theo_kien ? 'Kiểm hàng & biên bản' : 'Biên bản giấy (có chữ ký)'}</h2>`;
+  if (!coNhan) h += `<div class="the mo">Lưu mốc ② Điểm nhận xong thì ô biên bản nhận hiện ở đây.</div>`;
+  if (coNhan) h += `<div class="the bbkhu" id="bb_NHAN"><b style="font-size:22px">📥 Biên bản NHẬN hàng</b><div class="nho">${esc(trip.diem_nhan)}</div>${veDauBuoc('NHAN')}</div>`;
+  if (coGiao) h += `<div class="the bbkhu" id="bb_GIAO"><b style="font-size:22px">📤 Biên bản GIAO hàng</b><div class="nho">${esc(trip.diem_giao)}</div>${veDauBuoc('GIAO')}</div>`;
+  else if (coNhan) h += `<div class="the mo">Lưu mốc ③ Điểm giao xong thì ô biên bản giao hiện ở đây.</div>`;
   if (tiep < 0) h += `<div class="the xong"><b>✔ Chuyến đã hoàn thành. Cảm ơn bác!</b></div>`;
   if (daCo.length >= 2) h += `<div class="the">Đã chạy: <b>${so(kmCuoi - Number(daCo[0].km))} km</b></div>`;
   if (loiGui) h += `<div class="the loi">${loiGui}</div>`;
 
   h += `<h2 style="margin:24px 4px 8px">Trên đường</h2>`;
   // Cửa khẩu: bật / tắt suốt chuyến (sau xuất phát, trước về tập kết), có hàng hay chạy rỗng
-  if (daCo.length >= 1 && tiep >= 0) {
+  if (tiep >= 0) {                                      // 4.30: cửa khẩu mở từ đầu chuyến (có thể chờ cửa khẩu trước điểm nhận)
     const q = cuaToi('ck'), cuoi = q[q.length - 1];
     const dangCho = cuoi ? cuoi.trang === 'TOI' : !!(trip.ck && trip.ck.dang_cho);
     const tenCk = ma => ((trip.ds_ck || []).find(c => c.ma === ma) || {}).ten || ma;
@@ -526,7 +536,7 @@ function ve() {
         <select id="ck" style="width:100%;margin-top:8px;padding:12px;font-size:20px;border:2px solid #888;border-radius:10px"><option value="">— Chọn cửa khẩu —</option>${(trip.ds_ck || []).map(c => `<option value="${esc(c.ma)}" ${c.ma === ckChon ? 'selected' : ''}>${esc(c.ten)}</option>`).join('')}</select>
         <button class="phu" onclick="baoCK('TOI')">🛃 TỚI CỬA KHẨU – BẮT ĐẦU CHỜ</button></div>`;
   }
-  if (daCo.length >= 1) h += vePhiCK();                 // 4.30: phí qua cửa khẩu (nếu có), gửi được cả sau khi xong chuyến
+  h += vePhiCK();                                       // 4.30: phí qua cửa khẩu (nếu có): mở từ đầu, gửi được cả sau khi xong chuyến
 
   // Đổ dầu
   const soDau = (trip.so_lan_dau || 0) + cuaToi('dau').length;
@@ -557,16 +567,21 @@ function veDauBuoc(d) {
   if (trip.theo_kien) return tt + `<div style="margin-top:10px">${veKiemHang(d, true)}</div>` + veAnhKhac(d);
   if (d === 'NHAN') return tt + `<div class="khoi"><b>📄 Biên bản / phiếu xuất của nơi nhận</b>${huongDanBB('NHAN')}
     <div>${bb.NHAN.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.NHAN.push(b), 1)">📷 Chụp / chọn ${bb.NHAN.length ? 'thêm trang' : 'biên bản'} (${bb.NHAN.length})</button>
+    <button class="bb" onclick="chup(b => bb.NHAN.push(b), 1)">📄 Chụp / chọn ${bb.NHAN.length ? 'thêm trang' : 'TỜ BIÊN BẢN'} (${bb.NHAN.length})</button>
     <div style="margin-top:10px"><b>📦 Ảnh hàng đã xếp lên xe</b> <span class="nho">(rõ hàng, chằng buộc)</span></div>
     <div>${hangNhan.map(hinh).join('')}</div>
     <button class="phu" onclick="chup(b => hangNhan.push(b))">${CH()} ${hangNhan.length ? 'thêm ảnh' : 'ảnh hàng'} (${hangNhan.length})</button>
     <button class="xanh" onclick="guiNhan()">GỬI BIÊN BẢN NHẬN</button></div>` + veAnhKhac('NHAN');
   return tt + `<div class="khoi"><b>📄 Biên bản giao (có chữ ký nơi nhận)</b>${huongDanBB('GIAO')}
     <div>${bb.GIAO.map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.GIAO.push(b), 1)">📷 Chụp / chọn ${bb.GIAO.length ? 'thêm trang' : 'biên bản'} (${bb.GIAO.length})</button>
+    <button class="bb" onclick="chup(b => bb.GIAO.push(b), 1)">📄 Chụp / chọn ${bb.GIAO.length ? 'thêm trang' : 'TỜ BIÊN BẢN'} (${bb.GIAO.length})</button>
     <button class="xanh" onclick="guiBBGN('GIAO')">GỬI BIÊN BẢN GIAO</button></div>` + veAnhKhac('GIAO');
 }
+/* 4.30: trong thẻ mốc chỉ còn 1 dòng nhắc; bấm vào thì cuộn xuống đúng ô biên bản */
+function nutXuongBB(d) {
+  return `<button class="bb" style="min-height:52px;font-size:19px" onclick="xuongBB('${d}')">⚠ Chưa gửi biên bản ${CHU[d]} – bấm để xuống gửi ⬇</button>`;
+}
+function xuongBB(d) { const e = document.getElementById('bb_' + d); if (e) window.scrollTo({ top: e.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' }); }
 /* 4.30: ô biên bản chỉ nhận TỜ BIÊN BẢN GIẤY; ảnh mẫu + nhắc odo; ảnh khác có ô riêng */
 const MAU_BB = `<svg viewBox="0 0 80 100" width="64" height="80" style="flex:none;background:#fff;border:1px solid #bbb;border-radius:4px" aria-label="ảnh mẫu tờ biên bản">
   <rect x="6" y="6" width="68" height="88" fill="#fafafa" stroke="#999"/><rect x="18" y="11" width="44" height="5" fill="#333"/>
@@ -679,7 +694,7 @@ function veKiemHang(d, trong) {
   h += `<div class="the ${soBB(d) ? 'xong' : 'cho'}"><b>📄 Biên bản ${CHU[d]} hàng</b>${huongDanBB(d)}
     <div class="nho">${soBB(d) ? '✔ Đã có ' + soBB(d) + ' lần gửi' + (choBB ? ' (đang chờ sóng)' : '') : 'Chưa có – cần gửi (gửi sau cũng được)'}</div>
     <div>${bb[d].map(hinh).join('')}</div>
-    <button class="phu" onclick="chup(b => bb.${d}.push(b), 1)">📷 Chụp / chọn ${bb[d].length ? 'thêm trang' : 'biên bản'} (${bb[d].length})</button>
+    <button class="bb" onclick="chup(b => bb.${d}.push(b), 1)">📄 Chụp / chọn ${bb[d].length ? 'thêm trang' : 'TỜ BIÊN BẢN'} (${bb[d].length})</button>
     ${bb[d].length ? `<button class="xanh" onclick="guiBBGN('${d}')">GỬI BIÊN BẢN</button>` : ''}</div>`;
   if (!ds.length) h += `<div class="the loi">Lệnh chưa có kiện hàng. Bác gọi điều độ thêm kiện vào lệnh.</div>`;
   ds.forEach(k => {
