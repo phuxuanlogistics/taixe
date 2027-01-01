@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PXL – Lệnh nhanh tại cảng</title>
+<title>PXL – Lệnh nhanh</title>
 <style>
   :root { --xanh:#0a7d32; --cam:#b45309; --do:#b91c1c; --lam:#1d4ed8; --chu:#111; --nen:#f4f4f0; }
   * { box-sizing:border-box; }
@@ -48,6 +48,8 @@
 const API = 'https://script.google.com/macros/s/AKfycbw7DwKeTNHriftGQeEqOM0EqwNx0g9yluuVholXjkcIvndQbNr8efpGL3k5-koNIf063w/exec';
 const TRANG = location.href.replace(/cang\.html.*$/, '');                   // thư mục trang web (để tạo link tài xế)
 const K = new URLSearchParams(location.search).get('k') || '';
+const NOI = new URLSearchParams(location.search).get('noi') || '';          // 4.31: mở từ trang giao nhận → chọn sẵn nơi (cảng hoặc bãi)
+if (NOI) localStorage.setItem('pxlthu_cang_chon', NOI);
 // Đăng nhập (dùng chung phiên với trang tài xế): giao nhận vào thẳng, không cần mã link; người lập lấy theo tài khoản
 const layTk = () => localStorage.getItem('pxlthu_tk') || '';
 const NV = JSON.parse(localStorage.getItem('pxlthu_nv') || 'null');
@@ -146,7 +148,7 @@ function trangThai(chu, mau) { const t = document.getElementById('tt'); t.textCo
 function capNhatTT() {
   if (dangTao) trangThai('⏳ Đang tạo lệnh, chờ 5–10 giây, đừng bấm lại…', 'var(--cam)');
   else if (Q.length) trangThai('⏳ Đang gửi ảnh (' + Q.length + ')' + (navigator.onLine ? '' : ' – chờ sóng'), 'var(--cam)');
-  else if (navigator.onLine) trangThai('✔ Lệnh nhanh tại cảng – đã kết nối', 'var(--xanh)');
+  else if (navigator.onLine) trangThai('✔ Lệnh nhanh – đã kết nối', 'var(--xanh)');
   else trangThai('Mất sóng – cần sóng để tạo lệnh', 'var(--do)');
 }
 function hetPhien(lyDo) {
@@ -155,7 +157,7 @@ function hetPhien(lyDo) {
   trangThai('Cần đăng nhập', 'var(--do)'); ve();
 }
 async function tai() {
-  if (!K && !laGN) { hetPhien(layTk() ? '' : 'Trang cảng dành cho giao nhận. Bạn đăng nhập để dùng.'); return; }
+  if (!K && !laGN) { hetPhien(layTk() ? '' : 'Trang lệnh nhanh dành cho giao nhận. Bạn đăng nhập để dùng.'); return; }
   try {
     const r = await goi(API + '?cang=1&k=' + encodeURIComponent(K) + (laGN ? '&tk=' + encodeURIComponent(layTk()) : ''));
     if (r.dang_nhap) { hetPhien(r.loi); return; }
@@ -172,20 +174,22 @@ function ve() {
   if (canDN) { app.innerHTML = `<div class="the loi">${esc(canDN)}</div><a href="./?ve=cang.html"><button class="xanh">ĐĂNG NHẬP</button></a>`
     + (Q.length ? `<div class="nho">Còn ${Q.length} ảnh chờ gửi, đăng nhập xong sẽ gửi tiếp.</div>` : ''); return; }
   if (!data) { app.innerHTML = '<div class="the">Chưa tải được dữ liệu. Mở lại khi có sóng.</div><a href="./"><button class="vien" style="margin:0 0 10px">🏠 Về trang chính</button></a>'; return; }   // 4.30
-  let h = layTk() ? '<a href="./"><button class="vien" style="margin:0 0 10px">🏠 Về trang chính</button></a>' : '';
+  let h = layTk() ? (laGN ? '<a href="giaonhan.html"><button class="vien" style="margin:0 0 10px">↩ Về trang giao nhận</button></a>' : '<a href="./"><button class="vien" style="margin:0 0 10px">🏠 Về trang chính</button></a>') : '';
   if (ketQua) h += `<div class="the xong"><h2>✔ Đã tạo lệnh ${esc(ketQua.ma_lenh)}</h2>
     <div class="nho">Ảnh và biên bản đang gửi lên (thanh trên cùng).</div>
     ${ketQua.nt ? '<div class="nho">Lệnh thầu phụ: điều độ nhập các mốc trên AppSheet; giao nhận, đội trưởng kiểm hàng như thường.</div>' : `<button class="xanh" onclick="guiLink('tx')">📤 Gửi link cho tài xế</button>`}
     ${ketQua.dtTen ? `<button class="vien" onclick="baoDoiTruong()">📣 Báo đội trưởng ${esc(ketQua.dtTen)}</button>`
                    : `<button class="vien" onclick="guiLink('kh')">📤 Gửi link kiểm hàng</button>`}
     <button class="phu" onclick="ketQua=null;ve()">Đóng</button></div>`;
-  h += `<div class="the"><h1>Lệnh nhanh tại cảng</h1>
+  const noiChon = coCang() ? data.cang.find(c => c.ma === f.cang) : null;
+  h += `<div class="the"><h1>Lệnh nhanh${noiChon ? ' – ' + esc(noiChon.ten) : ''}</h1>
     ${data.nguoi_lap ? `<div style="margin-top:10px"><b>Người lập:</b> ${esc(data.nguoi_lap)} <span class="nho">(theo tài khoản)</span></div>`
       : `<label><b>Người lập</b><input id="ten" value="${esc(ten)}" placeholder="Họ tên của bạn" oninput="ten=this.value;localStorage.setItem('pxlthu_cang_ten',ten)"></label>`}
-    ${coCang() ? `<label><b>Cảng nhận hàng</b><select onchange="chonCang(this.value)">${f.cang ? '' : '<option value="">— chọn cảng —</option>'}${dsCang().map(c => `<option value="${esc(c.ma)}" ${c.ma === f.cang ? 'selected' : ''}>${esc(c.ten)} (${c.so_kien} kiện)</option>`).join('')}</select></label>` : ''}
-    ${coCang() && !f.cang ? '<div class="nho" style="margin-top:8px">Chọn cảng bạn đang đứng để thấy kiện ở cảng đó.</div>'
-      : `<label><b>Tàu</b><select onchange="f.dot=this.value;f.kien=[];ve()">${(coCang() ? dotCang() : data.dot).map(d => `<option ${d === f.dot ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
-    ${(coCang() ? dotCang() : data.dot).length ? '' : '<div class="loi">Không còn kiện nào ở cảng này.</div>'}`}</div>`;
+    ${coCang() ? `<label><b>Nơi nhận hàng (cảng / bãi)</b><select onchange="chonCang(this.value)">${f.cang ? '' : '<option value="">— chọn nơi đang đứng —</option>'}${['cảng', 'bãi'].map(lo => { const ds = dsCang().filter(c => (c.loai || 'cảng') === lo);
+        return ds.length ? `<optgroup label="${lo === 'cảng' ? 'Cảng' : 'Bãi'}">${ds.map(c => `<option value="${esc(c.ma)}" ${c.ma === f.cang ? 'selected' : ''}>${esc(c.ten)} (${c.so_kien} kiện)</option>`).join('')}</optgroup>` : ''; }).join('')}</select></label>` : ''}
+    ${coCang() && !f.cang ? '<div class="nho" style="margin-top:8px">Chọn cảng hoặc bãi bạn đang đứng để thấy kiện ở đó.</div>'
+      : `<label><b>Tàu / đợt hàng</b><select onchange="f.dot=this.value;f.kien=[];ve()">${(coCang() ? dotCang() : data.dot).map(d => `<option ${d === f.dot ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+    ${(coCang() ? dotCang() : data.dot).length ? '' : '<div class="loi">Không còn kiện nào ở đây.</div>'}`}</div>`;
   if (coCang() && !f.cang) { app.innerHTML = h; return; }
 
   // Kiện
@@ -237,7 +241,7 @@ const khop = (chu, q) => !q || boDau(chu).includes(boDau(q));
 function dsKetQua() {
   const ds = kienCang().filter(k => k.ma_dot === f.dot && !f.kien.includes(k.id) && khop(k.ma + ' ' + (k.tim || '') + ' ' + (k.loai || '') + ' ' + (k.bo_canh ? 'bo ' + k.bo_canh : ''), tim))
     .sort((x, y) => (f.kien.length ? (x.chinh - y.chinh) : (y.chinh - x.chinh)) || String(x.loai).localeCompare(String(y.loai), 'vi') || String(x.ma).localeCompare(String(y.ma), 'vi', { numeric: true }));
-  if (!ds.length) return '<div class="nho" style="padding:8px">Không có kiện khớp ở cảng.</div>';
+  if (!ds.length) return '<div class="nho" style="padding:8px">Không có kiện khớp ở nơi này.</div>';
   let h = '', nhom = null;
   ds.forEach(k => { if (k.loai !== nhom) { nhom = k.loai; h += `<div class="nhom">${esc(nhom || 'Khác')} (${ds.filter(x => x.loai === nhom).length})</div>`; }
     h += `<button class="kq" onclick="chonKien('${k.id}')">${esc(k.ma)}${k.bo_canh ? ' · <b>bộ ' + esc(k.bo_canh) + '</b>' : ''} · ${k.gw} t</button>`; });
@@ -245,7 +249,7 @@ function dsKetQua() {
 }
 // Ô chọn có tìm (4.10)
 const O = {
-  toi:  { nhan: 'Điểm tới', rong: '— chọn —', ds: () => data.diem_toi, hien: x => x.ten + ' (' + x.loai + ')', tk: x => x.ten + ' ' + x.ma + ' ' + x.loai, nhom: x => x.loai },
+  toi:  { nhan: 'Điểm tới', rong: '— chọn —', ds: () => data.diem_toi.filter(x => x.ma !== f.cang), hien: x => x.ten + ' (' + x.loai + ')', tk: x => x.ten + ' ' + x.ma + ' ' + x.loai, nhom: x => x.loai },
   keo:  { nhan: 'Xe kéo', rong: '— chọn —', ds: () => data.xe.filter(x => x.nhom !== 'rơ moóc'), hien: x => x.ma + (x.bien ? ' · ' + x.bien : ''), tk: x => x.ma + ' ' + (x.bien || '') + ' ' + (x.loai || '') },
   mooc: { nhan: 'Moóc', rong: 'Không dùng moóc', trong: 1, ds: () => data.xe.filter(x => x.nhom === 'rơ moóc'), hien: x => x.ma + (x.bien ? ' · ' + x.bien : ''), tk: x => x.ma + ' ' + (x.bien || '') + ' ' + (x.loai || '') },
   lai:  { nhan: 'Lái xe', rong: '— chọn —', ds: () => data.lai_xe, hien: x => x.ten, tk: x => x.ten + ' ' + x.ma },
@@ -284,7 +288,7 @@ function boKien(id) { f.kien = f.kien.filter(x => x !== id); delete f.anh[id]; v
 /* ---------- Tạo lệnh ---------- */
 function kiemTra() {
   if (!data.nguoi_lap && !ten.trim()) return 'Nhập tên người lập';
-  if (coCang() && !f.cang) return 'Chưa chọn cảng nhận hàng';
+  if (coCang() && !f.cang) return 'Chưa chọn nơi nhận hàng';
   if (!f.kien.length) return 'Chưa chọn kiện';
   const thieu = f.kien.filter(id => !duAnh(id)).map(id => kienCua(id).ma);
   if (thieu.length) return 'Chưa đủ ảnh kiện: ' + thieu.join(', ');
@@ -335,7 +339,7 @@ async function guiLink(loaiLink) {
 // Báo đội trưởng: lệnh đã tự hiện trên trang đội trưởng, tin này chỉ để họ biết ngay (không gửi link)
 async function baoDoiTruong() {
   const k = ketQua, gio = k.kh ? new Date(k.kh) : null, h2 = n => String(n).padStart(2, '0');
-  const chu = `Anh/chị ${k.dtTen}: cảng vừa giao lệnh ${k.ma_lenh} cho anh/chị phụ trách.\nKiện: ${k.kien}\nXe: ${k.xe} · lái ${k.lai}\nTới: ${k.toi}`
+  const chu = `Anh/chị ${k.dtTen}: giao nhận vừa giao lệnh ${k.ma_lenh} cho anh/chị phụ trách.\nKiện: ${k.kien}\nXe: ${k.xe} · lái ${k.lai}\nTới: ${k.toi}`
     + (gio && !isNaN(gio) ? ` · dự kiến ${h2(gio.getDate())}/${h2(gio.getMonth() + 1)} ${h2(gio.getHours())}:${h2(gio.getMinutes())}` : '')
     + `\nLệnh đã có trên trang đội trưởng của anh/chị, mở để xem và kiểm hàng.`;
   try { if (navigator.share) { await navigator.share({ text: chu }); return; } } catch (e) { return; }

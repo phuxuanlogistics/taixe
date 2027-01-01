@@ -103,14 +103,15 @@ const VIEC = {
   vao_kho:    { ten: 'BÀN GIAO KHO (cảng giữ hàng)', nut: '🏬 Bàn giao kho', tu: ['TREN_TAU', 'DA_DO'], canBB: true, mau: '' },
   ra_kho:     { ten: 'NHẬN LẠI HÀNG TỪ KHO', nut: '↩ Nhận lại từ kho', tu: ['TRONG_KHO'], canBB: true, mau: '' },
   hu_hong:    { ten: 'Ghi HƯ HỎNG', nut: '⚠ Ghi hư hỏng', tu: null, canBB: true, mau: 'do' },
-  giai_phong: { ten: 'GIẢI PHÓNG TÀU XONG', nut: '🚢 Giải phóng tàu xong', tu: null, canBB: true, mau: 'phu' }
+  giai_phong: { ten: 'GIẢI PHÓNG TÀU XONG', nut: '🚢 Giải phóng tàu xong', tu: null, canBB: true, mau: 'phu' },
+  nhan_bai:   { ten: 'NHẬN HÀNG CHƯA CÓ LỆNH', nut: '📥 Nhận hàng chưa có lệnh', tu: null, canBB: false, mau: '', bai: true }
 };
-const TT = { TREN_TAU: 'Trên tàu', DA_DO: 'Đã dỡ (bãi cảng)', TRONG_KHO: 'Trong kho', LEN_XE: 'Đã lên xe' };
+const TT = { TREN_TAU: 'Trên tàu', DA_DO: 'Đã dỡ (bãi cảng)', TRONG_KHO: 'Trong kho', LEN_XE: 'Đã lên xe / rời cảng' };
 const TTL = { GIAO_TX: 'Chưa chạy', DEN_NHAN: 'Đang tới điểm nhận', DA_NHAN: 'Đã nhận hàng', VAN_CHUYEN: 'Đang chạy tới', DA_GIAO: 'Đã giao', VE_TAP_KET: 'Đã giao, về bãi' };
 let data = null, loi = '', canDN = '', dangTai = false;
 let noi = localStorage.getItem('pxlthu_gn_noi') || '', dot = localStorage.getItem('pxlthu_gn_dot') || '';
 let F = null;                                   // form đang mở: { viec, chon:Set, loc, tim, gio, so_bb, ben_giao, ben_nhan, gc, bb:[], anh:[], do_xong }
-let loiGui = [], bao = '';
+let loiGui = [], bao = '', man = '', doiNoi = false, timTon = '';   // man: '' danh sách việc | 'tau' | 'xe' | 'ton'
 const loaiNoi = () => ((data && data.noi) || []).find(x => x.ma === noi) || null;
 
 function trangThai(chu, mau) { const t = document.getElementById('tt'); t.textContent = chu; t.style.background = mau; }
@@ -126,7 +127,7 @@ async function tai() {
   if (!laGN) { canDN = layTk() ? 'Tài khoản của bạn không có vai trò Giao nhận. Hỏi điều độ.' : 'Trang giao nhận: bạn đăng nhập để dùng.'; ve(); return; }
   dangTai = true; capNhatTT();
   try {
-    const r = await goi(API + '?gn=1&tk=' + encodeURIComponent(layTk()) + '&noi=' + encodeURIComponent(noi) + '&dot=' + encodeURIComponent(dot));
+    const r = await goi(API + '?gn=1&tk=' + encodeURIComponent(layTk()) + '&noi=' + encodeURIComponent(noi) + '&dot=' + encodeURIComponent(dot) + (man === 'nhan' ? '&tim=1' : ''));
     if (r.dang_nhap) { dangTai = false; hetPhien(r.loi); return; }
     if (!r.ok) { loi = r.loi; } else {
       loi = ''; data = r; localStorage.setItem('pxlthu_gn_data', JSON.stringify(r));
@@ -135,9 +136,10 @@ async function tai() {
       if (r.dot && !dot && r.dot.length === 1) { dot = r.dot[0].ma; localStorage.setItem('pxlthu_gn_dot', dot); dangTai = false; return tai(); }
     }
   } catch (e) { loi = moTaLoi(e); if (!data) data = JSON.parse(localStorage.getItem('pxlthu_gn_data') || 'null'); }
-  dangTai = false; veNen();
+  dangTai = false;
+  if (man === 'nhan' && F && data && data.tim_kien && !document.getElementById('dsn')) ve(); else veNen();   // danh sách kiện vừa tải xong → vẽ form nhận
 }
-function chonNoi(v) { noi = v; dot = ''; F = null; localStorage.setItem('pxlthu_gn_noi', v); localStorage.removeItem('pxlthu_gn_dot'); data && (delete data.dot, delete data.kien, delete data.lenh, delete data.thong_tin); ve(); tai(); }
+function chonNoi(v) { noi = v; dot = ''; F = null; man = ''; doiNoi = false; localStorage.setItem('pxlthu_gn_noi', v); localStorage.removeItem('pxlthu_gn_dot'); data && (delete data.dot, delete data.kien, delete data.lenh, delete data.thong_tin); ve(); tai(); }
 function chonDot(v) { dot = v; F = null; localStorage.setItem('pxlthu_gn_dot', v); data && (delete data.kien, delete data.thong_tin); ve(); tai(); }
 
 /* ---------- Vẽ ---------- */
@@ -152,14 +154,54 @@ function ve() {
   if (loiGui.length) h += `<div class="the loi">Gửi không được – làm lại giúp:<br>${loiGui.map(x => '• ' + esc(x)).join('<br>')}<button class="phu" onclick="loiGui=[];ve()">Đã đọc</button></div>`;
   if (Q.length) h += `<div class="the" style="border-color:var(--cam)">⏳ Còn ${Q.length} việc chưa gửi xong: ${Q.map(x => esc(x.nhan)).join('; ')}.<br><span class="nho">Mất sóng thì cứ để máy, có sóng sẽ tự gửi. Đừng ghi lại lần nữa.</span></div>`;
   if (!data) { app.innerHTML = h + `<div class="the">Đang tải…</div>`; return; }
-  const ds = data.noi || [];
-  h += `<div class="the"><b>Nơi làm việc</b><select onchange="chonNoi(this.value)"><option value="">— Chọn cảng hoặc bãi —</option>
+  const ds = data.noi || [], ln = loaiNoi();
+  if (ln && !doiNoi) h += `<div class="the hang"><span>📍 <b>${esc(ln.ten)}</b><br><span class="nho">Nơi làm việc · ${ln.loai}</span></span><button class="xoa" style="background:#e5e7eb;color:#111" onclick="doiNoi=true;ve()">Đổi nơi</button></div>`;
+  else h += `<div class="the"><b>Bạn đang làm việc ở đâu?</b><select onchange="chonNoi(this.value)"><option value="">— Chọn cảng hoặc bãi —</option>
     <optgroup label="Cảng">${ds.filter(x => x.loai === 'cảng').map(x => `<option value="${esc(x.ma)}"${x.ma === noi ? ' selected' : ''}>${esc(x.ten)}</option>`).join('')}</optgroup>
-    <optgroup label="Bãi">${ds.filter(x => x.loai === 'bãi').map(x => `<option value="${esc(x.ma)}"${x.ma === noi ? ' selected' : ''}>${esc(x.ten)}</option>`).join('')}</optgroup></select></div>`;
-  const ln = loaiNoi();
-  if (!ln) { app.innerHTML = h + `<a href="./"><button class="vien">🏠 Về trang chính</button></a>`; return; }
-  h += ln.loai === 'bãi' ? veBai() : F ? veForm() : veCang();
+    <optgroup label="Bãi">${ds.filter(x => x.loai === 'bãi').map(x => `<option value="${esc(x.ma)}"${x.ma === noi ? ' selected' : ''}>${esc(x.ten)}</option>`).join('')}</optgroup></select>
+    ${ln ? '<button class="phu" onclick="doiNoi=false;ve()">Giữ nơi cũ</button>' : ''}</div>`;
+  if (!ln || doiNoi) { app.innerHTML = h + `<a href="./"><button class="vien">🏠 Về trang chính</button></a>`; return; }
+  const ve1 = '<button class="vien" style="margin:0 0 10px" onclick="man=\'\';F=null;ve();scrollTo(0,0)">↩ Danh sách việc</button>';
+  if (!man) h += veViec(ln);
+  else if (man === 'tau') h += ve1 + (F ? veForm() : veCang());
+  else if (man === 'xe') h += ve1 + veBai();
+  else if (man === 'ton') h += ve1 + veTon();
+  else if (man === 'nhan') h += ve1 + (F ? veNhan() : '');
   app.innerHTML = h + `<a href="./"><button class="vien">🏠 Về trang chính</button></a>`;
+}
+
+/* ---------- Danh sách việc theo nơi làm việc ---------- */
+function moMan(m) { man = m; bao = ''; ve(); scrollTo(0, 0); }
+function veViec(ln) {
+  const lenhNhanh = `<a href="cang.html?noi=${encodeURIComponent(noi)}"><button class="vien to">⚡ Tạo lệnh nhanh từ ${ln.loai === 'cảng' ? 'cảng' : 'bãi'} này</button></a>`;
+  if (ln.loai === 'cảng') {
+    const soTau = (data.dot || []).length;
+    return `<div class="the"><h2>Việc ở cảng</h2>
+      <button class="xanh to" onclick="moMan('tau')">🚢 Theo dõi tàu: dỡ hàng, kho, hư hỏng, giải phóng tàu${data.dot ? `<br><span style="font-size:16px;font-weight:400">${soTau} tàu</span>` : ''}</button>
+      ${lenhNhanh}</div>`;
+  }
+  const dangToi = (data.lenh || []).filter(l => !(['DA_GIAO', 'VE_TAP_KET'].includes(l.trang_thai) || l.gio_giao)).length;
+  return `<div class="the"><h2>Việc ở bãi</h2>
+    <button class="xanh to" onclick="moMan('xe')">🚛 Xe đang tới: kiểm hàng, xác nhận đã nhận${data.lenh ? `<br><span style="font-size:16px;font-weight:400">${dangToi} xe đang tới</span>` : ''}</button>
+    <button class="to" style="background:#6d28d9" onclick="moNhan()">📥 Nhận hàng CHƯA CÓ LỆNH<br><span style="font-size:16px;font-weight:400">xe tới mà không thấy lệnh trong danh sách</span></button>
+    <button class="to" onclick="moMan('ton')">📦 Hàng đang nằm ở bãi${data.ton ? `<br><span style="font-size:16px;font-weight:400">${data.ton.length} kiện</span>` : ''}</button>
+    ${lenhNhanh}</div>`;
+}
+function veTon() {
+  if (!data.ton) return `<div class="the">Đang tải hàng ở bãi…</div>`;
+  const T = data.ton;
+  if (!T.length) return `<div class="the">Bãi này đang không có kiện nào (theo các lệnh đã giao tới đây).</div>`;
+  const nh = {}; T.forEach(k => { nh[k.loai] = (nh[k.loai] || 0) + 1; });
+  const kl = T.filter(k => k.khong_lenh).length;
+  const q = timTon.trim().toLowerCase(), ds = T.filter(k => !q || (k.ma + ' ' + k.loai + ' ' + k.lenh + ' ' + (k.bo_canh ? 'bộ ' + k.bo_canh : '')).toLowerCase().includes(q));
+  return `<div class="the"><h2>📦 Hàng đang nằm ở bãi: ${T.length} kiện</h2>
+      <div class="nho">${Object.keys(nh).sort((a, b) => a.localeCompare(b, 'vi')).map(l => esc(l) + ' <b>' + nh[l] + '</b>').join(' · ')}</div>
+      ${kl ? `<div style="color:var(--cam);font-weight:700;margin-top:6px">⚠ ${kl} kiện về bãi chưa có lệnh – chờ điều độ lập lệnh bổ sung</div>` : ''}
+      <a href="cang.html?noi=${encodeURIComponent(noi)}"><button class="vien">⚡ Tạo lệnh nhanh chở hàng đi tiếp</button></a>
+      <input id="f_tton" placeholder="🔍 Tìm mã kiện / loại / số lệnh" value="${esc(timTon)}" oninput="timTon=this.value;const p=this.selectionStart;ve();const e=document.getElementById('f_tton');e.focus();e.setSelectionRange(p,p)"></div>
+    <div class="the">${ds.length ? ds.slice(0, 300).map(k => `<div class="dong"><b>${esc(k.ma)}</b> · ${esc(k.loai)}${k.bo_canh ? ' · bộ ' + esc(k.bo_canh) : ''}${k.gw ? ' · ' + k.gw + ' t' : ''}<br>
+      <span class="nho">${k.ngay_toi ? 'Về bãi ' + esc(k.ngay_toi) + (k.lenh ? ' bằng lệnh ' + esc(k.lenh) : '') + ' · <b>' + k.so_ngay + ' ngày</b>' : 'Chưa rõ ngày về'} · ${esc(k.ma_dot)}</span>${k.khong_lenh ? ' <b style="color:var(--cam)">⚠ chưa có lệnh</b>' : ''}</div>`).join('') + (ds.length > 300 ? '<div class="nho">… gõ tìm để thu hẹp</div>' : '')
+      : '<div class="nho">Không có kiện khớp.</div>'}</div>`;
 }
 
 function veCang() {
@@ -179,8 +221,8 @@ function veCang() {
   K.forEach(k => { const x = nh[k.loai] = nh[k.loai] || { tong: 0, TREN_TAU: 0, DA_DO: 0, TRONG_KHO: 0, LEN_XE: 0 }; x.tong++; x[k.tt]++; });
   h += `<div class="the"><b>Theo loại kiện</b><table><tr><th>Loại</th><th>Tổng</th><th>Tàu</th><th>Dỡ</th><th>Kho</th><th>Xe</th></tr>
     ${Object.keys(nh).sort((a, b) => a.localeCompare(b, 'vi')).map(l => { const x = nh[l]; return `<tr><td>${esc(l)}</td><td>${x.tong}</td><td>${x.TREN_TAU || ''}</td><td>${x.DA_DO || ''}</td><td>${x.TRONG_KHO || ''}</td><td>${x.LEN_XE || ''}</td></tr>`; }).join('')}</table></div>`;
-  h += `<div class="the"><b>Ghi việc ở cảng</b>${Object.keys(VIEC).map(v => `<button class="${VIEC[v].mau}" onclick="moForm('${v}')">${VIEC[v].nut}</button>`).join('')}
-    <a href="cang.html"><button class="vien">🚛 Tạo lệnh xe chở kiện (trang cảng)</button></a></div>`;
+  h += `<div class="the"><b>Ghi việc ở cảng</b>${Object.keys(VIEC).filter(v => !VIEC[v].bai).map(v => `<button class="${VIEC[v].mau}" onclick="moForm('${v}')">${VIEC[v].nut}</button>`).join('')}
+    <a href="cang.html?noi=${encodeURIComponent(noi)}"><button class="vien">⚡ Tạo lệnh nhanh chở kiện</button></a></div>`;
   if ((data.bien_ban || []).length) h += `<div class="the"><b>Biên bản đã ghi</b>${data.bien_ban.map(b => `<div class="dong">${esc(b.thoi_diem)} · <b>${esc(b.loai.replace(/_/g, ' '))}</b>${b.so_kien ? ' · ' + b.so_kien + ' kiện' : ''}${b.so_bb ? ' · số ' + esc(b.so_bb) : ''} · ${esc(b.nguoi)}${b.ghi_chu ? '<br><span class="nho">' + esc(b.ghi_chu) + '</span>' : ''}${b.anh ? ` <a href="${esc(b.anh)}" target="_blank">ảnh</a>` : ''}</div>`).join('')}</div>`;
   return h;
 }
@@ -190,13 +232,14 @@ function moForm(v) { bao = ''; F = { viec: v, chon: new Set(), loc: '', tim: '',
 function dongForm() { F = null; ve(); }
 const kienHop = () => { const v = VIEC[F.viec]; return (data.kien || []).filter(k => !v.tu || v.tu.includes(k.tt)); };
 const kienHien = () => { const q = F.tim.trim().toLowerCase(); return kienHop().filter(k => (!F.loc || k.loai === F.loc) && (!q || (k.ma + ' ' + k.serial + ' ' + (k.bo_canh ? 'bộ ' + k.bo_canh : '')).toLowerCase().includes(q))); };
-function luuO() { ['gio', 'so_bb', 'ben_giao', 'ben_nhan', 'gc', 'tim'].forEach(k => { const e = document.getElementById('f_' + k); if (e) F[k] = e.value; }); }
+function luuO() { ['gio', 'so_bb', 'ben_giao', 'ben_nhan', 'gc', 'tim', 'bien_so', 'tai_xe'].forEach(k => { const e = document.getElementById('f_' + k); if (e) F[k] = e.value; }); }
 function datLoc(l) { luuO(); F.loc = F.loc === l ? '' : l; ve(); }
 function timKien() { luuO(); veDS(); }
 function bam(id) { F.chon.has(id) ? F.chon.delete(id) : F.chon.add(id); const e = document.getElementById('k_' + id); if (e) e.classList.toggle('chon'); demChon(); }
 function chonHet(co) { luuO(); kienHien().forEach(k => co ? F.chon.add(k.id) : F.chon.delete(k.id)); ve(); }
-function demChon() { const e = document.getElementById('demchon'); if (e) e.textContent = F.chon.size; const g = document.getElementById('nutgui'); if (g) g.textContent = nhanGui(); }
-const nhanGui = () => F.viec === 'giai_phong' ? '✔ GỬI: GIẢI PHÓNG TÀU XONG' : `✔ GỬI ${VIEC[F.viec].nut.replace(/^\S+\s/, '').toUpperCase()} – ${F.chon.size} KIỆN`;
+function demChon() { const e = document.getElementById('demchon'); if (e) e.textContent = F.chon.size;
+  const dc = document.getElementById('dachon'); if (dc) dc.innerHTML = daChon(); const g = document.getElementById('nutgui'); if (g) g.textContent = nhanGui(); }
+const nhanGui = () => F.viec === 'giai_phong' ? '✔ GỬI: GIẢI PHÓNG TÀU XONG' : F.viec === 'nhan_bai' ? `✔ GỬI: ĐÃ NHẬN ${F.chon.size} KIỆN` : `✔ GỬI ${VIEC[F.viec].nut.replace(/^\S+\s/, '').toUpperCase()} – ${F.chon.size} KIỆN`;
 function veDS() {
   const e = document.getElementById('ds'); if (!e) return;
   const ds = kienHien();
@@ -260,10 +303,59 @@ async function gui() {
   F = null; bao = '⏳ Đã lưu trên máy, đang gửi: ' + esc(nhan); ve(); scrollTo(0, 0); guiQ();
 }
 
+/* ---------- Bãi: nhận hàng chưa có lệnh (không chặn – điều độ lập lệnh bổ sung sau) ---------- */
+function moNhan() { man = 'nhan'; bao = ''; F = { viec: 'nhan_bai', chon: new Set(), tim: '', gio: gioNay(), so_bb: '', bien_so: '', tai_xe: '', gc: '', bb: [], anh: [] };
+  if (data) delete data.tim_kien; ve(); scrollTo(0, 0); tai(); }
+const kienNhan = id => ((data && data.tim_kien) || []).find(k => k.id === id);
+function daChon() { return F.chon.size ? 'Đã chọn: ' + [...F.chon].map(id => `<b>${esc((kienNhan(id) || {}).ma || id)}</b>`).join(', ') : 'Chưa chọn kiện nào'; }
+function veDSN() {
+  const e = document.getElementById('dsn'); if (!e) return;
+  const e2 = document.getElementById('f_tim'); if (e2) F.tim = e2.value;
+  const q = F.tim.trim().toLowerCase(), T = data.tim_kien || [];
+  if (q.length < 2) { e.innerHTML = '<div class="nho">Gõ ít nhất 2 ký tự của mã kiện (hoặc 3 số bộ cánh) để tìm.</div>'; return; }
+  const ds = T.filter(k => (k.ma + ' ' + k.loai + ' ' + (k.bo_canh ? 'bộ ' + k.bo_canh : '')).toLowerCase().includes(q)).slice(0, 60);
+  e.innerHTML = ds.length ? ds.map(k => `<button id="k_${esc(k.id)}" class="kq${F.chon.has(k.id) ? ' chon' : ''}" onclick="bam('${esc(k.id)}')"><b>${esc(k.ma)}</b> · ${esc(k.loai)}${k.bo_canh ? ' · bộ ' + esc(k.bo_canh) : ''}<br>
+    <span class="nho">Đang ghi ở: ${esc(k.o)} · ${esc(k.ma_dot)}</span>${k.lenh ? `<br><span style="color:var(--cam);font-size:15px">⚠ đang trên lệnh ${esc(k.lenh)} – vẫn nhận được, điều độ sẽ sửa</span>` : ''}</button>`).join('')
+    : '<div class="nho">Không tìm thấy kiện. Kiểm tra lại mã trên thân kiện.</div>';
+}
+function veNhan() {
+  let h = `<div class="the"><div class="hang"><h2>📥 Nhận hàng chưa có lệnh</h2></div>
+    <div class="nho">Dùng khi xe chở kiện tới bãi mà trong "Xe đang tới" không có lệnh. Cứ ghi nhận, điều độ sẽ lập lệnh bổ sung sau.</div>
+    <label><b>Lúc nhận</b><input id="f_gio" type="datetime-local" value="${esc(F.gio)}" max="${gioNay()}"></label></div>`;
+  if (!data.tim_kien) return h + `<div class="the">Đang tải danh sách kiện…</div>`;
+  h += `<div class="the"><b>Kiện nhận</b> <span class="nho">(đã chọn <b id="demchon">${F.chon.size}</b>)</span>
+    <input id="f_tim" placeholder="🔍 Gõ mã kiện / 3 số bộ cánh" value="${esc(F.tim)}" oninput="veDSN()">
+    <div id="dachon" class="nho" style="margin:6px 0">${daChon()}</div><div id="dsn" class="cuon"></div></div>
+    <div class="the"><label><b>Biển số xe</b> <span class="nho">(nếu biết)</span><input id="f_bien_so" value="${esc(F.bien_so)}" placeholder="vd 37H-123.45"></label>
+    <label><b>Tài xế / nhà thầu</b> <span class="nho">(nếu biết)</span><input id="f_tai_xe" value="${esc(F.tai_xe)}"></label>
+    <label><b>Số biên bản</b> <span class="nho">(nếu có)</span><input id="f_so_bb" value="${esc(F.so_bb)}"></label>
+    <label><b>Ghi chú</b><textarea id="f_gc" rows="2">${esc(F.gc)}</textarea></label></div>
+    <div class="the"><b>📷 Ảnh kiện trên xe / tại bãi</b> <span class="nho">(nên chụp)</span><div>${F.anh.map((a, i) => anhNho(a, 'anh', i)).join('')}</div>
+    <button class="vien" onclick="chonAnh('anh')">📷 Chụp / chọn ảnh kiện</button>
+    <b style="display:block;margin-top:14px">📄 Ảnh biên bản giấy (nếu có)</b><div>${F.bb.map((a, i) => anhNho(a, 'bb', i)).join('')}</div>
+    <button class="bb" onclick="chonAnh('bb')">📄 Chụp / chọn ảnh biên bản</button></div>
+    <button id="nutgui" class="xanh to" onclick="guiNhan()">${nhanGui()}</button><button class="vien" onclick="man='';F=null;ve()">Huỷ</button>`;
+  setTimeout(veDSN, 0);
+  return h;
+}
+async function guiNhan() {
+  luuO();
+  if (!F.chon.size) { alert('Chưa chọn kiện nào'); return; }
+  const gio = new Date(F.gio);
+  if (isNaN(gio)) { alert('Thời điểm chưa đúng'); return; }
+  if (gio > new Date(Date.now() + 10 * 60000)) { alert('Thời điểm đang ở tương lai – sửa lại'); return; }
+  const ma = [...F.chon].map(id => (kienNhan(id) || {}).ma || id), canh = [...F.chon].filter(id => (kienNhan(id) || {}).lenh).length;
+  const nhan = 'Nhận chưa có lệnh ' + F.chon.size + ' kiện (' + (loaiNoi() || {}).ten + ')';
+  if (!confirm(nhan + ':\n' + ma.join(', ') + (canh ? '\n\n⚠ ' + canh + ' kiện đang trên lệnh khác – vẫn ghi, điều độ sẽ sửa.' : '') + '\nGửi?')) return;
+  await themQ({ nhan: nhan, body: { loai: 'gn', op: maLuot(), viec: 'nhan_bai', noi: noi, kien: [...F.chon], gio_su_kien: gio.toISOString(),
+    so_bb: F.so_bb, bien_so: F.bien_so, tai_xe: F.tai_xe, ghi_chu: F.gc, bb: F.bb, anh: F.anh } });
+  F = null; man = ''; bao = '⏳ Đã lưu trên máy, đang gửi: ' + esc(nhan); ve(); scrollTo(0, 0); guiQ();
+}
+
 /* ---------- Bãi: xe tới, kiểm hàng, xác nhận đã nhận ---------- */
 function veBai() {
   if (!data.lenh) return `<div class="the">Đang tải xe tới bãi…</div>`;
-  if (!data.lenh.length) return `<div class="the">Không có xe nào đang tới bãi này (hoặc vừa giao trong 2 ngày).</div><button class="phu" onclick="tai()">↻ Tải lại</button>`;
+  if (!data.lenh.length) return `<div class="the">Không có xe nào đang tới bãi này (hoặc vừa giao trong 2 ngày).</div><button class="phu" onclick="tai()">↻ Tải lại</button>`;   // 4.31
   return data.lenh.map(l => {
     const xong = ['DA_GIAO', 'VE_TAP_KET'].includes(l.trang_thai) || l.gio_giao;
     return `<div class="the ${xong ? 'xong' : ''}"><h2>${esc(l.ma_lenh)}</h2>
@@ -292,7 +384,7 @@ async function guiQ() {
       if (r.dang_nhap) { hetPhien(r.loi); break; }
       if (!r.ok && r.thu_lai) break;
       await xoaQ(x.k);
-      if (r.ok) bao = '✔ Đã gửi: ' + esc(x.nhan) + (r.so_kien ? ' (' + r.so_kien + ' kiện)' : '');
+      if (r.ok) bao = '✔ Đã gửi: ' + esc(x.nhan) + (r.so_kien ? ' (' + r.so_kien + ' kiện)' : '') + ((r.canh_bao || []).length ? '<br><span style="font-size:16px;font-weight:400">Đã báo điều độ: ' + r.canh_bao.map(esc).join('; ') + '</span>' : '');
       else loiGui.push(x.nhan + ': ' + (r.loi || 'lỗi'));
       if (navigator.vibrate) navigator.vibrate(r.ok ? 200 : [100, 80, 100]);
     }

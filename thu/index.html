@@ -419,7 +419,7 @@ function veNha() {
   if (!nv) { app.innerHTML = '<div class="the">Đang tải…</div>'; return; }
   const vt = nv.vai_tro || [];
   let h = `<div class="the"><h1>Chào ${esc(nv.ten)}</h1><div class="nho">${esc(vt.join(' · '))}</div></div>`;
-  if (vt.includes('Giao nhận')) h += `<a class="nut" href="giaonhan.html">📋 Giao nhận: giải phóng tàu / nhận hàng ở bãi</a><a class="nut" href="cang.html">🏗 Lệnh nhanh tại cảng</a>`;
+  if (vt.includes('Giao nhận')) h += `<a class="nut" href="giaonhan.html">📋 Giao nhận (cảng / bãi)</a>`;   // 4.31: chọn nơi làm việc rồi mới chọn việc
   if (vt.includes('Đội trưởng')) h += `<a class="nut" href="doitruong.html">👷 Lệnh tôi phụ trách (đội trưởng)</a>`;
   if (vt.includes('Lái xe')) {
     const ds = (nha && nha.lenh) || [];
