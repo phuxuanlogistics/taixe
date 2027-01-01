@@ -235,8 +235,18 @@ function ve() {
   app.innerHTML = h;
 }
 
-const boDau = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-const khop = (chu, q) => !q || boDau(chu).includes(boDau(q));
+/* 4.31: máy bật gõ tiếng Việt (Telex) biến "GW" thành "GƯ", "LAOS" thành "LAÓ" → tìm thêm theo cách gõ lại phím Telex */
+const boDau = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+const DAU_TELEX = { '\u0301': 's', '\u0300': 'f', '\u0309': 'r', '\u0303': 'x', '\u0323': 'j' };
+const telexNguoc = x => String(x || '').toLowerCase().replace(/đ/g, 'dd').normalize('NFD').replace(/([a-z])([\u0300-\u036f]+)/g, (m, ch, dau) => {
+  let s = ch;
+  if (dau.includes('\u031b')) s = ch === 'u' ? 'w' : ch + 'w';          // ư (gõ w), ơ (ow)
+  else if (dau.includes('\u0306')) s = ch + 'w';                         // ă (aw)
+  else if (dau.includes('\u0302')) s = ch + ch;                          // â ê ô (aa ee oo)
+  for (const d of dau) if (DAU_TELEX[d]) s += DAU_TELEX[d];              // dấu thanh: s f r x j
+  return s;
+});
+const khop = (chu, q) => { q = String(q || '').trim(); if (!q) return true; const c = boDau(chu); return c.includes(boDau(q)) || c.includes(telexNguoc(q)); };
 // Tất cả kiện đang chờ ở cảng (không cắt 12 như trước), chia nhóm theo loại kiện; gõ để lọc
 function dsKetQua() {
   const ds = kienCang().filter(k => k.ma_dot === f.dot && !f.kien.includes(k.id) && khop(k.ma + ' ' + (k.tim || '') + ' ' + (k.loai || '') + ' ' + (k.bo_canh ? 'bo ' + k.bo_canh : ''), tim))
